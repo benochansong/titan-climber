@@ -4,6 +4,7 @@ import { config } from './GameConfig'
 import { PlayerController } from './PlayerController'
 const c = config.camera
 export class CameraController {
+  rollScale = 1
   camera = new PerspectiveCamera(62, 1, c.near, c.far)
   private aim = new Vector3()
   private dest = new Vector3()
@@ -120,7 +121,7 @@ export class CameraController {
     const clear = p.collision.distance(p.position, eye)
     if (clear < eye.distanceTo(p.position)) eye.sub(p.position).setLength(clear).add(p.position)
     this.camera.lookAt(this.aim)
-    if (p.field && !this.reduced) this.camera.rotateZ(p.field.gravity.roll)
+    if (p.field && !this.reduced) this.camera.rotateZ(p.field.gravity.roll * this.rollScale)
     this.camera.fov +=
       ((input.aim ? 44 : 62 + (this.reduced ? 0 : this.threat * this.dynamic)) +
         (this.reduced || input.aim

@@ -77,7 +77,7 @@
         <button id="home" hidden>메인 메뉴</button>
         <button id="again" hidden>처음부터 다시 시작</button>
       </section>
-      <footer><span>PHASE 12</span><b></b>PROTOTYPE</footer>
+      <footer><span>PHASE 13</span><b></b>PROTOTYPE</footer>
       <aside>
         <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
       </aside>
@@ -100,8 +100,23 @@
           <option>LOW</option>
           <option>MEDIUM</option>
           <option selected>HIGH</option>
+          <option>ULTRA</option>
         </select></label
-      ><button id="close">돌아가기</button>
+      >
+      <details id="graphics">
+        <summary>그래픽 세부 설정</summary>
+        <label>자동 품질 <input type="checkbox" id="autoquality" /></label>
+        <label>동적 그림자 <input type="checkbox" id="shadows" checked /></label>
+        <label>밝기 <input id="brightness" type="range" min=".5" max="1.6" step=".05" value="1" /></label>
+        <label>날씨 <input id="weather" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>파티클 <input id="motes" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>발광 <input id="emission" type="range" min="0" max="2" step=".1" value="1" /></label>
+        <label>화면 섬광 <input id="flash" type="range" min="0" max="1" step=".1" value=".6" /></label>
+        <label>기울기 <input id="tilt" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>고속 블러 <input type="checkbox" id="blur" /></label>
+        <label>위험 표시 강조 <input type="checkbox" id="contrast" checked /></label>
+      </details>
+      <button id="close">돌아가기</button>
     </dialog>
     <div id="hud" hidden>
       <header>

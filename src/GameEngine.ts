@@ -1,3 +1,4 @@
+import { VisualDirector } from './VisualDirector'
 import { prepare } from './Preparation'
 import { Creature } from './Creature'
 import { Battlefield } from './Battlefield'
@@ -141,6 +142,7 @@ export class GameEngine {
     if (open) document.exitPointerLock?.()
     else if (!this.debug?.visible) this.input.lock(this.canvas)
   }
+  visual: VisualDirector
   constructor() {
     this.combat.subscribe((e, h) => {
       this.sound.combat(e, this.combat.weapon)
@@ -177,8 +179,7 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     const resize = () => {
-      const q = (el('quality') as HTMLSelectElement).value
-      this.renderer.setPixelRatio(Math.min(q === 'LOW' ? 0.75 : q === 'MEDIUM' ? 1 : 1.5, devicePixelRatio))
+      this.visual?.apply()
       this.renderer.setSize(innerWidth, innerHeight, false)
       this.view.camera.aspect = innerWidth / innerHeight
       this.view.camera.updateProjectionMatrix()
@@ -195,15 +196,18 @@ export class GameEngine {
     el('start').onclick = () => this.change('play', this.mode !== 'pause')
     el('again').onclick = () => this.change('play', true, this.hunt.active, this.hunt.active)
     this.titan.showcase(true)
+    this.visual = new VisualDirector(this)
     this.player.model.root.visible = false
     this.view.intro()
     this.renderer.setAnimationLoop(this.frame)
   }
   change(mode: Mode, restart = false, mission = false, retry = false) {
+    const loaded = performance.now()
     this.mission.hide()
     if (mode === 'pause') this.hunt.pause()
     if (mode === 'play' && !restart) this.hunt.resume()
     if (mode === 'title' || restart) {
+      this.visual.clear()
       this.stage.reset()
       this.beast?.dispose()
       this.beast = undefined
@@ -288,10 +292,11 @@ export class GameEngine {
       this.rope.update(0)
     }
     this.view.reduced = (el('reduce') as HTMLInputElement).checked
-    const quality = (el('quality') as HTMLSelectElement).value
-    this.renderer.shadowMap.enabled = quality !== 'LOW'
-    const ratio = Math.min(quality === 'LOW' ? 0.75 : quality === 'MEDIUM' ? 1 : 1.5, devicePixelRatio)
-    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
+    this.visual.apply()
+    if (mode === 'title' || restart) {
+      this.visual.mount()
+      this.visual.load = performance.now() - loaded
+    }
     this.combatFX.reduced = this.view.reduced
     this.ai.automatic = !this.practice.lesson && !(this.hunt.active && this.mission.lesson)
     this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
@@ -340,7 +345,9 @@ export class GameEngine {
       const clock = this.step * (this.debug?.speed ?? 1)
       if (this.drills.active) this.titan.update(clock, this.footstep)
       else {
+        const at = performance.now()
         this.ai.step(clock, this.footstep)
+        this.visual.ai += performance.now() - at
         this.effects.update(this.ai)
       }
       this.view.threat =
@@ -400,6 +407,8 @@ export class GameEngine {
     }
   }
   private frame = (time: number) => {
+    const start = performance.now()
+    this.visual.ai = 0
     const ms = time - this.last
     this.last = time
     const dt = Math.min(0.1, ms * 0.001)
@@ -440,6 +449,8 @@ export class GameEngine {
       }
       this.debug?.update(ms)
     }
+    this.visual.physics = performance.now() - start
+    this.visual.draw(dt)
     this.renderer.render(this.world.scene, this.view.camera)
   }
 }

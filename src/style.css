@@ -877,3 +877,15 @@ header small:last-child {
     top: 40%;
   }
 }
+#graphics {
+  margin: 12px 0;
+  color: var(--gold);
+}
+#graphics summary {
+  cursor: pointer;
+}
+#hud.emphasis #warning:not(:empty) {
+  background: #161322dc;
+  outline: 2px solid currentColor;
+  padding: 6px 14px;
+}

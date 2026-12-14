@@ -23,6 +23,16 @@ const row = (label: string, value: string | number) =>
 const input = (id: string) => el(id) as HTMLInputElement
 const difficulty = () => el('difficulty') as HTMLSelectElement
 const fields = [
+  'autoquality',
+  'shadows',
+  'brightness',
+  'weather',
+  'motes',
+  'emission',
+  'flash',
+  'tilt',
+  'blur',
+  'contrast',
   'quality',
   'difficulty',
   'audio',
@@ -174,7 +184,7 @@ export class HuntUI {
       if (f.type === 'checkbox') f.checked = v === 'true'
       else if (
         key === 'quality'
-          ? ['LOW', 'MEDIUM', 'HIGH'].includes(v)
+          ? ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'].includes(v)
           : key === 'difficulty'
             ? levels.some((l) => l === v)
             : Number.isFinite(+v)
