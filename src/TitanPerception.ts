@@ -148,7 +148,7 @@ export class BehaviorSelector {
         ((upper.test(r.part) && !r.part.endsWith('Shoulder')) || Math.abs(r.local.x) > 8)
       )
         return
-      if (a.id === 'RAMPAGE_CHARGE' && r.zone === 'GROUND' && r.range < 9) return
+      if (a.motion === 'RAMPAGE_CHARGE' && a.effect === 'impact' && r.zone === 'GROUND' && r.range < 9) return
       if (a.id === 'ARM_WHIP' && r.zone === 'UPPER_BODY' && !upper.test(r.part)) return
       const unusable = (name: string) => (this.disabled.get(name) ?? 0) >= 1
       if (
@@ -239,6 +239,15 @@ export class BehaviorSelector {
       if (a.kind === 'contact') c.score -= Math.min(14, r.speed * 0.48 + sense.travel * 0.15)
       if (a.id === 'STONE_STOMP' && r.range > 12) c.score -= 30
       if (a.id === 'RAMPAGE_CHARGE') c.score -= Math.abs(r.local.x) * 2
+      // Prioritize a clear, head-on charge over ranged fire only inside its actual travel corridor.
+      if (
+        (a.id === 'STEEL_RAMPAGE' || a.id === 'VOLCANIC_CHARGE') &&
+        r.zone === 'GROUND' &&
+        r.local.z > 0 &&
+        r.local.z <= (a.travel ?? 0) &&
+        Math.abs(r.local.x) < a.radius
+      )
+        c.score += 24 * (1 - Math.abs(r.local.x) / a.radius)
       if (a.heavy) c.score -= pressure * 0.19
       if (a.id === 'TITAN_ROAR' && this.recent.length >= 3) c.score += 22
       c.score -= 28 * (this.disabled.get(c.joint) ?? 0)

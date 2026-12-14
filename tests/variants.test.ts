@@ -16,6 +16,7 @@ import { devices } from '../src/BossConfig'
 import { BossRig } from '../src/BossRig'
 import { thermal, voltage, BossField } from '../src/BossField'
 import { iron, magma } from '../src/BossConfig'
+import { perceive } from '../src/TitanPerception'
 const dt = 1 / 120
 function arena(boss: typeof iron, level: (typeof levels)[number] = 'NORMAL') {
   const t = new TitanController(),
@@ -58,6 +59,27 @@ function arena(boss: typeof iron, level: (typeof levels)[number] = 'NORMAL') {
   return { t, p, ai, h, d, events, ds, field, rig, mount, breakPart }
 }
 for (const boss of [iron, magma]) {
+  test(boss.id + ' frontal charge wins a clear lane, respects range, obstacles and cooldown', () => {
+    const { t, ai, p, breakPart, field, rig } = arena(boss)
+    breakPart(devices[0])
+    const id = boss === iron ? 'STEEL_RAMPAGE' : 'VOLCANIC_CHARGE'
+    const pick = (x: number, z: number) => {
+      p.position.set(x, 0, z)
+      ai.sense.current = perceive(t, p, ai.terrain)
+      return ai.selector.select(5, 'NORMAL', ai.sense, t, 0)?.a.id
+    }
+    assert.equal(pick(0, 12), id)
+    assert.notEqual(pick(0, 5), id)
+    assert.notEqual(pick(7, 12), id)
+    ai.selector.cooldown.set(id, 10)
+    assert.notEqual(pick(0, 12), id)
+    ai.selector.cooldown.clear()
+    t.root.position.set(0, 0, -10)
+    t.root.rotation.y = Math.PI
+    assert.notEqual(pick(0, -22), id)
+    field.dispose()
+    rig.dispose()
+  })
   test(boss.id + ' gates, power, arm disabling and reset', () => {
     const { t, ai, d, field, h, breakPart, events, rig } = arena(boss)
     assert.equal(t.root.scale.x, boss.height / 30)
