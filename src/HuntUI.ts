@@ -1,3 +1,4 @@
+import { Settings } from './Settings'
 import { Workshop } from './Workshop'
 import { briefing } from './Preparation'
 import { catalog } from './Gear'
@@ -46,6 +47,7 @@ const fields = [
 ]
 const pad = (n: number) => String(n).padStart(2, '0')
 export class HuntUI {
+  settings: Settings
   workshop: Workshop
   weapon = 0
   selected = stone
@@ -176,6 +178,7 @@ export class HuntUI {
   }
   constructor(private g: GameEngine) {
     this.workshop = new Workshop(g)
+    this.settings = new Settings(g)
     const saved = this.h.records.data.settings
     for (const key of fields) {
       const f = input(key),
@@ -191,6 +194,7 @@ export class HuntUI {
       )
         f.value = v
     }
+    this.settings.apply()
     el('hunt').onclick = () => this.page('BOSS_SELECTION')
     this.panel.onclick = (e) => {
       const action = (e.target as Element).closest('button')?.dataset.action
@@ -269,11 +273,11 @@ export class HuntUI {
     if (!this.h.records.data.unlocked.includes(this.selected.id)) this.h.tainted = true
   }
   persist() {
-    this.h.records.settings(
-      Object.fromEntries(
-        fields.map((k) => [k, input(k).type === 'checkbox' ? String(input(k).checked) : input(k).value]),
-      ),
-    )
+    this.h.records.settings({
+      ...this.h.records.data.settings,
+      ...this.settings.read(),
+      difficulty: difficulty().value,
+    })
   }
   hide() {
     document.body.classList.remove('ash')
@@ -596,9 +600,9 @@ export class HuntUI {
     }
     this.page(state)
   }
-  update(dt: number) {
+  update(_dt: number) {
     const h = this.h,
-      { ai, sound, player: p } = this.g,
+      { ai, player: p } = this.g,
       d = h.c.damage
     if (!h.active) return
     const phase = el('phaseLine'),
@@ -717,7 +721,6 @@ export class HuntUI {
         goal.innerHTML = text
         goal.dataset.text = text
       }
-      sound.music(dt, h.config.bpm, ai.state === 'TELEGRAPH' || p.grip.low || !!p.health.flash)
     }
     let title = '',
       line = '',
@@ -786,7 +789,6 @@ export class HuntUI {
         line = 'MISSION COMPLETE'
         if (beast?.divine) {
           ;[kicker, title, line] = ending(h.age)
-          if (h.age > 10) sound.music(dt, 73, false)
         }
         break
     }

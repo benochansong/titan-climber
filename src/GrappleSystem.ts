@@ -89,6 +89,7 @@ export class GrappleSystem {
       this.slowCooldown =
       this.travelled =
         0
+    this.jammed = false
     this.message = ''
     this.slowUsed = false
     this.rope.reset(g.min)
@@ -100,18 +101,29 @@ export class GrappleSystem {
     this.message = msg
     this.messageTime = time
   }
+  jammed = false
+  get cost() {
+    return this.p.survival.gear.energyCost((this.rescue ? g.rescue : g.shot) * this.tuning.cost, 'shot')
+  }
+  get reserve() {
+    const s = this.p.survival
+    return (
+      this.rescue && (s.gear.has('m11') || s.gear.build.learned.rescue === 3) && !s.gear.timers.has('battery')
+    )
+  }
+  get blocked() {
+    if (this.jammed) return 'GRAPPLE JAMMER'
+    if (this.cooldown || this.p.survival.bag.remaining) return 'WAIT'
+    if (this.p.energy < this.cost && !this.reserve) return 'LOW ENERGY'
+    return ''
+  }
   private fire() {
     const p = this.p,
       s = p.survival
     const rescue = this.rescue,
       goal = this.aim.find(p, rescue, this.precision)
-    const cost = s.gear.energyCost((rescue ? g.rescue : g.shot) * this.tuning.cost, 'shot')
-    const reserve =
-      rescue &&
-      goal &&
-      s.energy < cost &&
-      (s.gear.has('m11') || s.gear.build.learned.rescue === 3) &&
-      s.gear.trigger('battery')
+    const cost = this.cost
+    const reserve = rescue && goal && s.energy < cost && this.reserve && s.gear.trigger('battery')
     if (!reserve && !s.spendEnergy(cost)) {
       this.say('LOW ENERGY')
       return
@@ -400,7 +412,14 @@ export class GrappleSystem {
     if (this.anchor && (i.fire || i.jump)) {
       this.release(i.jump)
       this.buffered = 0
-    } else if (this.buffered > 0 && this.cooldown <= 0 && !this.firing && !this.anchor && !s.bag.remaining) {
+    } else if (
+      !this.jammed &&
+      this.buffered > 0 &&
+      this.cooldown <= 0 &&
+      !this.firing &&
+      !this.anchor &&
+      !s.bag.remaining
+    ) {
       this.fire()
       this.buffered = 0
     }

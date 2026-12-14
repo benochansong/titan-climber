@@ -1,5 +1,6 @@
 import './style.css'
 import './hunt.css'
+import './interface.css'
 import { GameEngine } from './GameEngine'
 const game = new GameEngine()
 if (import.meta.env.DEV) {

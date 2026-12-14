@@ -103,6 +103,14 @@ export class CombatHUD {
           (h.momentum > 1 ? '　관성 ×' + h.momentum.toFixed(2) : '') +
           (h.exposed ? '　◆ 약점' : '')
         : c.target
+    el('reticle').classList.toggle('targeted', !!c.target && c.p.hook.precision)
+    el('reticle').classList.toggle(
+      'weak',
+      !!c.target &&
+        c.p.hook.precision &&
+        ['Primary', 'Final', 'Secondary'].includes(c.target) &&
+        c.damage.open(c.target),
+    )
     put('impact', c.hitTime > 0 ? c.label + '\n' + detail : c.p.hook.precision ? detail : '')
     put('mastery', c.combo ? '×' + c.combo + '　' + c.p.survival.score.combat + ' PT' : '')
     put(

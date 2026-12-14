@@ -55,7 +55,7 @@ export class GameEngine {
   rope = new RopeRenderer(this.world.scene, this.player)
   hookHUD = new GrappleHUD()
   drills = new GrappleTraining()
-  sound = new Soundscape()
+  sound = new Soundscape(this)
   fractureFX = new FractureFX(this.combat.destruction, this.world, this.view, this.sound)
   integrity = new IntegrityHUD(this.combat, this.view)
   mode: Mode = 'title'
@@ -64,7 +64,8 @@ export class GameEngine {
   input: InputManager = new InputManager(
     this.canvas,
     () => this.mode === 'play',
-    () => (this.combat.menu ? this.armory(false) : this.change('pause')),
+    () =>
+      this.combat.menu && document.hasFocus() && !document.hidden ? this.armory(false) : this.change('pause'),
     (k) => {
       if (this.hunt.fighting && k === 'Enter') this.mission.nextLesson()
       if (this.hunt.active && this.hunt.fighting && k === 'Digit5') {
@@ -139,13 +140,15 @@ export class GameEngine {
     el('arsenal').hidden = !open
     document.body.classList.toggle('selecting', open)
     this.input.reset()
+    if (open) this.sound.pause()
+    else this.sound.play()
     if (open) document.exitPointerLock?.()
     else if (!this.debug?.visible) this.input.lock(this.canvas)
   }
   visual: VisualDirector
   constructor() {
     this.combat.subscribe((e, h) => {
-      this.sound.combat(e, this.combat.weapon)
+      this.sound.combat(e, this.combat.weapon, h)
       if (h && e === 'ON_ATTACK_HIT') this.view.shake = Math.min(0.24, 0.05 + h.damage * 0.0018)
     })
     this.ai.onEvent = (e, _serial, x) => {
@@ -153,7 +156,13 @@ export class GameEngine {
         ? x.center
         : (this.beast?.body.motion.position ?? this.titan.chest.motion.position)
       const distance = pos.distanceTo(this.player.position)
-      this.sound.titan(e, x?.a.cue ?? '', distance)
+      this.sound.titan(
+        e,
+        x?.a.cue ?? '',
+        x?.struck
+          ? pos
+          : (this.titan.parts.find((part) => part.name === x?.choice.joint)?.motion.position ?? pos),
+      )
       if (e === 'ON_ATTACK_IMPACT' || e === 'ON_ENVIRONMENT_IMPACT') {
         this.view.shake = Math.min(0.38, (x?.a.heavy ? 0.48 : 0.23) / (1 + distance * 0.035))
         if (e === 'ON_ENVIRONMENT_IMPACT' || !x?.choice.plan)
@@ -168,7 +177,10 @@ export class GameEngine {
       if (e === 'ON_SLIP' || e === 'HIT') this.world.burst(this.player.position, false)
       if (e === 'ROAR' || e === 'HIT') this.view.shake = 0.13
     })
-    this.player.climb.limbs.onLand = (p) => this.world.burst(p, false)
+    this.player.climb.limbs.onLand = (p) => {
+      this.world.burst(p, false)
+      this.sound.contact(p)
+    }
     this.terrain.root.visible = false
     this.world.scene.add(
       this.combat.destruction.debris.root,
@@ -262,8 +274,10 @@ export class GameEngine {
       this.sound.reset()
       this.world.reset()
       if (mission) {
-        if (this.hunt.boss.body !== 'HUMANOID') this.beast = new Creature(this.hunt, this.world.scene)
-        else if (this.hunt.boss !== stone) {
+        if (this.hunt.boss.body !== 'HUMANOID') {
+          this.beast = new Creature(this.hunt, this.world.scene)
+          this.beast.contact = this.footstep
+        } else if (this.hunt.boss !== stone) {
           this.rig = new BossRig(this.combat.damage)
           this.field = new BossField(this.hunt, this.world.scene)
         }
@@ -305,14 +319,16 @@ export class GameEngine {
     this.ai.automatic = !this.practice.lesson && !(this.hunt.active && this.mission.lesson)
     this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
     this.view.dynamic = Number((el('dynamic') as HTMLInputElement).value)
-    this.sound.enabled = (el('audio') as HTMLInputElement).checked
+    this.sound.apply()
     if (mode === 'play') {
       if (this.drills.active) el('lesson').textContent = this.drills.label
       this.sound.play()
       this.input.lock(this.canvas)
     } else {
       document.exitPointerLock?.()
-      this.sound.pause()
+      if (mode === 'pause') this.sound.pause()
+      else if (mode === 'title') this.sound.play()
+      else this.sound.result(!!this.hunt.result)
     }
     this.hud.menu(mode, this.player)
     el('hunt').hidden = mode !== 'title'
@@ -323,7 +339,7 @@ export class GameEngine {
     this.world.burst(p)
     const distance = p.distanceTo(this.player.position)
     this.view.shake = 0.13 / (1 + distance * 0.05)
-    this.sound.step(distance)
+    this.sound.step(p, this.ai.pace * 3)
   }
   advance(dt: number) {
     if (this.mode !== 'play' || this.combat.menu) return
@@ -366,6 +382,7 @@ export class GameEngine {
       this.practice.step(this.step)
       if (this.field) {
         this.field.step(this.step)
+        this.player.hook.jammed = !!this.field.jam
         if (this.field.jam && !this.player.hook.connected) this.input.fire = false
         if (this.field.warning.includes('WARNING') || this.field.warning.includes('HEATING'))
           this.sound.alarm()
@@ -377,7 +394,7 @@ export class GameEngine {
       if (landing) {
         this.world.burst(this.ai.position)
         this.view.shake = 0.3
-        this.sound.step(0)
+        this.sound.step(this.ai.position, 5)
       }
       this.combat.before(this.step, this.input)
       this.player.update(this.step, this.input, this.view.yaw)
@@ -421,7 +438,7 @@ export class GameEngine {
       this.world.update(dt)
       this.titan.update(dt * 0.24)
       this.view.intro()
-    } else if (this.mode === 'play') {
+    } else if (this.mode === 'play' && !this.combat.menu) {
       const delta =
         dt *
         (this.hunt.active && !this.hunt.fighting
@@ -441,8 +458,7 @@ export class GameEngine {
         this.hookHUD.update(this.player, this.view)
         this.combatHUD.update()
         el('lesson').textContent = this.practice.label || this.drills.label
-        if (!this.hunt.active || this.hunt.fighting || this.hunt.state === 'ESCAPE_SEQUENCE')
-          this.sound.tick(dt, this.player)
+        this.sound.tick()
         this.rig?.detail(this.view.camera)
         this.field?.draw()
         this.beast?.arena?.draw(this.view.camera, (el('quality') as HTMLSelectElement).value)

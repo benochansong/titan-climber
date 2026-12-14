@@ -1,0 +1,204 @@
+:root {
+  --ui: 1;
+  --sub: 1;
+  --ice: #85e6ee;
+  --panel: #091722ed;
+  --rule: #94c9d13d;
+}
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+dialog[open] {
+  display: block;
+  width: min(720px, 92vw);
+  max-height: 89vh;
+  background: linear-gradient(137deg, #142837, #08121c 80%);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--gold);
+  color: #f0f3ea;
+  padding: 22px 28px;
+  overflow: auto;
+  box-sizing: border-box;
+  scrollbar-color: var(--gold) #07141e;
+}
+dialog::backdrop {
+  background: #030b11aa;
+  backdrop-filter: blur(6px);
+}
+dialog h3 {
+  margin: 0 0 15px;
+  font:
+    28px Anton,
+    sans-serif;
+  letter-spacing: 0.07em;
+  color: var(--gold);
+}
+dialog #lang {
+  float: right;
+}
+dialog nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 10px 0 16px;
+}
+dialog nav button,
+dialog #remap button,
+dialog #resetsettings,
+dialog #close {
+  background: #11212d;
+  color: #daebef;
+  border: 1px solid var(--rule);
+  font:
+    600 15px 'Barlow Condensed',
+    sans-serif;
+  width: auto;
+  min-width: 0;
+  min-height: 34px;
+  height: auto;
+  padding: 7px 11px;
+  margin: 0;
+  letter-spacing: 0.025em;
+  clip-path: none;
+  flex: 1;
+}
+dialog nav button[aria-pressed='true'],
+dialog #close,
+dialog button:hover {
+  background: var(--gold) !important;
+  color: #131e23 !important;
+}
+dialog #close {
+  float: right;
+}
+dialog > div {
+  padding: 0 0 15px;
+}
+dialog label,
+dialog #graphics label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  padding: 7px 0;
+  margin: 0;
+  font-size: 16px;
+}
+dialog label input {
+  margin-left: auto;
+  accent-color: var(--ice);
+}
+dialog label input[type='range'] {
+  width: 43%;
+}
+dialog label output {
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ice);
+}
+dialog #remap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 20px;
+}
+#conflict {
+  grid-column: 1/-1;
+  color: var(--gold);
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+}
+#remap button[data-key] {
+  max-width: 98px;
+  color: var(--ice);
+}
+#reticle.empty {
+  border-color: #fe9964;
+  border-style: dashed;
+}
+#reticle.targeted {
+  outline: 2px dashed var(--gold);
+  outline-offset: 5px;
+}
+#reticle.weak {
+  outline: 3px double #ffcc65;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 0;
+}
+#hud #gear {
+  left: 3.4%;
+  right: auto;
+  bottom: 10%;
+  text-align: left;
+  background: linear-gradient(90deg, #04111be6, transparent);
+  border: 0;
+  border-left: 2px solid var(--gold);
+}
+#equipment {
+  justify-content: flex-start;
+}
+#grappler {
+  left: auto;
+  right: 3.4%;
+  bottom: 10%;
+  text-align: right;
+  background: linear-gradient(270deg, #04111be6, transparent);
+  border: 0;
+  border-right: 2px solid;
+}
+#air {
+  bottom: 26%;
+  font-size: 15px;
+}
+#hud #stats,
+#hud #gear,
+#fieldHud,
+#hud #integrity {
+  transform-origin: top left;
+}
+#hud #altitude,
+#hud #grappler,
+#objective {
+  transform-origin: top right;
+}
+#hud #gear {
+  transform-origin: bottom left;
+}
+#hud #grappler {
+  transform-origin: bottom right;
+}
+#hud :is(#stats, #gear, #altitude, #grappler),
+#fieldHud,
+#objective {
+  scale: var(--ui);
+}
+#hud #stats {
+  background: linear-gradient(90deg, #081726bd, transparent);
+  padding: 6px 12px;
+  border-left: 2px solid var(--ice);
+}
+#hud #stats div {
+  margin-top: 6px;
+}
+#hud #grappler:empty {
+  display: none;
+}
+html:not(.numbers) #impact,
+html:not(.messages) :is(#impact, #mastery) {
+  display: none;
+}
+.colorhelp #stats progress,
+.colorhelp #boss {
+  --color: #ffca60;
+}
+.colorhelp #stats div:nth-child(even) progress {
+  --color: #69d2ff;
+}
+.colorhelp #attack {
+  outline: 2px dashed currentColor;
+}

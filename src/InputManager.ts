@@ -1,3 +1,4 @@
+import { Bindings } from './Bindings'
 export class Controls {
   attack = false
   attacking = false
@@ -33,6 +34,7 @@ export class Controls {
   }
 }
 export class InputManager extends Controls {
+  bindings = new Bindings()
   private held = new Set<string>()
   get reaching() {
     return this.held.has('KeyE')
@@ -55,30 +57,33 @@ export class InputManager extends Controls {
     }
     window.addEventListener('keydown', (e) => {
       if (!active()) return
-      if (e.ctrlKey || e.code === 'F3' || e.code === 'Tab') e.preventDefault()
+      const code = this.bindings.action(e.code)
+      if (!code) return
+      if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+      if (e.ctrlKey || code === 'F3' || code === 'Tab') e.preventDefault()
       if (e.repeat) return
-      if (/^Digit[1-4]$/.test(e.code)) this.item = Number(e.code.at(-1)) - 1
-      if (e.code === 'KeyF') this.fire = true
-      if (e.code === 'KeyQ') this.retry = this.special = true
-      if (e.code === 'KeyG' && !free()) this.bomb = true
-      if (/^Key[ZXCVB]$/.test(e.code)) this.equip = 'ZXCVB'.indexOf(e.code[3])
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.boost = true
-      if (e.code === 'KeyR') this.use = true
-      if (e.code === 'Escape') {
+      if (/^Digit[1-4]$/.test(code)) this.item = Number(code.at(-1)) - 1
+      if (code === 'KeyF') this.fire = true
+      if (code === 'KeyQ') this.retry = this.special = true
+      if (code === 'KeyG' && !free()) this.bomb = true
+      if (/^Key[ZXCVB]$/.test(code)) this.equip = 'ZXCVB'.indexOf(code[3])
+      if (code === 'ShiftLeft' || code === 'ShiftRight') this.boost = true
+      if (code === 'KeyR') this.use = true
+      if (code === 'Escape') {
         pause()
         return
       }
-      if (e.code === 'Space') {
+      if (code === 'Space') {
         this.jump = true
         e.preventDefault()
       }
-      if (e.code === 'KeyE') this.grab = true
-      this.held.add(e.code)
+      if (code === 'KeyE') this.grab = true
+      this.held.add(code)
       read()
-      debug(e.code)
+      debug(code)
     })
     window.addEventListener('keyup', (e) => {
-      this.held.delete(e.code)
+      this.held.delete(this.bindings.action(e.code))
       read()
     })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -105,12 +110,17 @@ export class InputManager extends Controls {
     )
     document.addEventListener('mousemove', (e) => {
       if (active() && (document.pointerLockElement === canvas || e.buttons !== 0)) {
-        this.dx += e.movementX
-        this.dy += e.movementY
+        const b = this.bindings,
+          scale = b.mouse * (this.aim ? b.aim : b.camera)
+        this.dx += e.movementX * scale
+        this.dy += e.movementY * scale * (b.invert ? -1 : 1)
       }
     })
     document.addEventListener('pointerlockchange', () => {
       if (!document.pointerLockElement && active() && !free()) pause()
+    })
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && active()) pause()
     })
     window.addEventListener('blur', () => {
       if (active()) pause()

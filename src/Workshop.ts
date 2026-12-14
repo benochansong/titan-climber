@@ -195,10 +195,10 @@ export class Workshop {
             id,
             action === 'save' ? this.root.querySelector<HTMLInputElement>('#kitName')!.value : arg,
           )
-          if (action === 'upgrade' || action === 'craft') {
-            this.game.sound.play()
-            this.game.sound.fanfare(action === 'craft' || x?.plus === 9)
-          }
+          this.game.sound.trade(
+            action,
+            (action === 'upgrade' && x?.plus === 9) || (action === 'craft' && d.rarity >= 4),
+          )
           this.last = performance.now()
           this.home()
         } catch (e) {

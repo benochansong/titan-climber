@@ -543,6 +543,8 @@ export class CreatureRig {
       this.link(this.path(j === 0 ? 'A' : 'B', points).at(-1)!, end)
     }
   }
+  contact?: (pos: import('three').Vector3) => void
+  private lifted = new Set<number>()
   // Plant each foot in world space during stance, then solve a two-link chain in torso space.
   gait(time: number, walk: number, lift: number, air: number) {
     this.body.updateWorldMatrix(true, false)
@@ -556,6 +558,9 @@ export class CreatureRig {
       if (phase > 0.5 || air > 0.1) plant.lerp(v, Math.min(1, (phase - 0.5) * 0.12 + 0.1 * air))
       v.copy(plant)
       v.y += failed ? 3 : (Math.max(0, -Math.sin(phase * 6.283)) * walk + lift) * 2.3
+      if (!failed && air <= 0.1 && v.y > 0.52) this.lifted.add(i)
+      if (failed || air > 0.1) this.lifted.delete(i)
+      else if (v.y <= 0.28 && this.lifted.delete(i)) this.contact?.(plant)
       this.body.worldToLocal(v)
       v.sub(hip.position)
       v.lerp(elbow.set(side * 1.4, -length * 1.43, 4), air)

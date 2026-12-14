@@ -179,7 +179,11 @@ export class VisualDirector {
       n = this.adaptive.debt
     this.g.world.setGroundDetail(n >= 5 ? 0 : q)
     const map = this.sun.shadow
-    const pixels = Math.min(1.5, devicePixelRatio) * resolution[q] * (n >= 1 ? 0.82 : 1)
+    const pixels =
+      Math.min(1.5, devicePixelRatio) *
+      Number((document.getElementById('resolution') as HTMLInputElement)?.value || 1) *
+      resolution[q] *
+      (n >= 1 ? 0.82 : 1)
     if (r.getPixelRatio() !== pixels) r.setPixelRatio(pixels)
     r.shadowMap.enabled = q !== 0 && input('shadows').checked
     const size = [512, 1024, 2048, 3072][q]

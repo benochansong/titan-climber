@@ -430,7 +430,13 @@ export class HuntStage {
       fractureFX.update(dt)
     }
     world.update(dt)
-    h.cinema(dt, i.jump && (!p.field || h.state !== 'ESCAPE_SEQUENCE' || i.hold), safe)
+    h.cinema(
+      dt,
+      ((document.getElementById('autoskip') as HTMLInputElement)?.checked &&
+        ['BOSS_INTRO', 'VICTORY'].includes(h.state)) ||
+        (i.jump && (!p.field || h.state !== 'ESCAPE_SEQUENCE' || i.hold)),
+      safe,
+    )
     i.consume()
   }
 }

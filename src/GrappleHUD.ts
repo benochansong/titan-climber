@@ -13,22 +13,24 @@ export class GrappleHUD {
     const h = p.hook,
       r = h.rope,
       a = h.anchor ?? h.projectile ?? h.aim.selected
-    const status = h.connected ? 'GRAPPLE ATTACHED' : h.firing ? 'FIRING' : h.aim.status
-    const valid = h.connected || !!h.aim.selected
+    const status = h.connected ? 'GRAPPLE ATTACHED' : h.firing ? 'FIRING' : h.blocked || h.aim.status
+    const valid = h.connected || (!h.blocked && !h.firing && !!h.aim.selected)
     this.reticle.className =
       (valid ? 'valid ' : '') +
-      (h.rescue || h.emergency
-        ? 'rescue '
-        : h.connected
-          ? 'linked '
-          : status === 'TARGET BLOCKED'
-            ? 'blocked '
-            : status === 'OUT OF RANGE'
-              ? 'distant '
-              : '') +
+      (status === 'LOW ENERGY'
+        ? 'empty '
+        : valid && (h.rescue || h.emergency)
+          ? 'rescue '
+          : h.connected
+            ? 'linked '
+            : status === 'TARGET BLOCKED'
+              ? 'blocked '
+              : status === 'OUT OF RANGE'
+                ? 'distant '
+                : '') +
       (h.precision ? 'fine' : '')
-    this.marker.hidden = !a
-    if (a) {
+    this.marker.hidden = !a || !valid
+    if (a && valid) {
       view.camera.updateMatrixWorld()
       const v = this.vector.copy(a.world).project(view.camera)
       this.marker.hidden = v.z > 1 || v.z < -1

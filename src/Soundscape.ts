@@ -1,319 +1,584 @@
+import type { GameEngine } from './GameEngine'
+import type { Vector3 } from 'three'
 import type { SurvivalEvent } from './SurvivalEvents'
-import type { PlayerController } from './PlayerController'
+import type { Hit } from './PartDamage'
+import { asset, AudioMixer, levels, type Channel, type Patch, type Asset } from './AudioMixer'
+import { scores, DynamicMusic } from './DynamicMusic'
+
+const roars: Record<string, Patch[]> = {
+  stone: [
+    [105, 2, 0.79, 'horn', 0, 0.41, 0.19],
+    [290, 2.45, 1.4, 'noise', 0.04, 0.55, 0.25],
+    [51, 1.5, 0.7, 'triangle', 0.39, 0.79, 0.21],
+  ],
+  iron: [
+    [156, 1.5, 0.68, 'sawtooth', 0, 0.73, 0.22],
+    [225, 1.1, 0.48, 'square', 0.32, 0.73, 0.12],
+    [3100, 0.69, 0.6, 'noise', 0.1],
+  ],
+  magma: [
+    [58, 2.65, 0.9, 'horn', 0, 0.7, 0.45],
+    [460, 2.6, 1.8, 'noise', 0, 3, 0.46],
+    [130, 1.35, 0.5, 'string', 0.72, 0.4],
+  ],
+  storm: [
+    [280, 1.65, 0.52, 'horn', 0, 2.6, 0.34],
+    [2280, 1.85, 1, 'noise', 0.12, 0.3, 0.19],
+    [472, 1.3, 0.32, 'string', 0.57, 0.32, 0.13],
+  ],
+  frost: [
+    [118, 2, 0.72, 'vowel', 0, 0.33, 0.24],
+    [1560, 2.6, 0.7, 'noise', 0.31, 2, 0.22],
+    [1110, 1.12, 0.21, 'sine', 0.68, 1.034],
+  ],
+  desert: [
+    [81, 0.58, 0.9, 'square', 0, 0.5],
+    [1800, 0.46, 1.2, 'noise', 0.24],
+    [183, 0.61, 0.56, 'sawtooth', 0.43, 0.58],
+    [79, 1.45, 0.76, 'horn', 0.8, 0.44],
+  ],
+  abyss: [
+    [49, 2.8, 0.96, 'triangle', 0, 1.47, 0.65],
+    [148, 2.66, 0.7, 'vowel', 0.18, 0.58, 0.57],
+    [311, 1.75, 0.42, 'sine', 0.98, 0.53, 0.42],
+  ],
+  god: [73, 110, 147, 220, 277].map((f, i) => [f, 2.9, 0.48, 'vowel', i * 0.12, 1.49, 0.42]),
+}
+const arms: Patch[][] = [
+  [
+    [2450, 0.24, 0.55, 'noise', 0, 0.24],
+    [711, 0.29, 0.24, 'string', 0, 0.47],
+  ],
+  [
+    [190, 0.45, 0.62, 'noise', 0, 3],
+    [107, 0.42, 0.47, 'triangle', 0, 0.38],
+  ],
+  [
+    [1150, 0.36, 0.29, 'sawtooth', 0, 0.09],
+    [3300, 0.22, 0.62, 'noise'],
+  ],
+  [
+    [1720, 0.21, 0.33, 'triangle', 0, 0.34],
+    [2040, 0.17, 0.26, 'sine', 0.042, 0.28],
+  ],
+  [
+    [288, 0.56, 0.39, 'horn', 0, 3],
+    [2100, 0.39, 0.64, 'noise', 0.08, 0.25],
+  ],
+]
+const breaks: Record<string, Patch[]> = {
+  ON_PART_CRACKED: [
+    [1980, 0.18, 1, 'noise'],
+    [490, 0.22, 0.26, 'triangle'],
+  ],
+  ON_PART_CRITICAL: [
+    [321, 0.41, 0.9, 'noise'],
+    [214, 0.45, 0.35],
+  ],
+  ON_JOINT_DISABLED: [
+    [94, 0.76, 0.83, 'horn', 0, 0.36],
+    [685, 0.34, 1, 'noise'],
+  ],
+  ON_ARMOR_DETACHED: [
+    [82, 0.95, 0.8, 'triangle', 0, 0.43],
+    [457, 0.82, 1.4, 'noise'],
+    [1780, 0.33, 0.89, 'noise', 0.18],
+  ],
+  ON_CORE_DESTROYED: [
+    [115, 0.94, 0.97, 'sine', 0, 0.38],
+    [832, 1.2, 1.4, 'noise'],
+    [64, 1.23, 0.85, 'horn', 0.16, 0.56],
+  ],
+  ON_WEAKPOINT_EXPOSED: [
+    [660, 0.61, 0.37],
+    [990, 0.84, 0.32, 'sine', 0.14],
+  ],
+  ON_DESTRUCTION_CHAIN: [
+    [620, 0.43, 0.42],
+    [950, 0.53, 0.48, 'sine', 0.12],
+  ],
+  LAND: [
+    [51, 0.73, 0.68],
+    [335, 0.48, 1, 'noise'],
+  ],
+}
+const hooks: Partial<Record<SurvivalEvent, Patch[]>> = {
+  ON_GRAPPLE_FIRE: [
+    [1750, 0.22, 0.7, 'noise'],
+    [350, 0.17, 0.32, 'triangle', 0, 0.4],
+    [1200, 0.42, 0.27, 'noise', 0.04, 2.3],
+  ],
+  ON_GRAPPLE_HIT: [
+    [990, 0.28, 0.38],
+    [120, 0.34, 0.51],
+  ],
+  ON_GRAPPLE_MISS: [[600, 0.26, 0.28, 'noise', 0, 0.4]],
+  ON_GRAPPLE_RELEASE: [[1220, 0.2, 0.29, 'noise']],
+  ROPE_TAUT: [[265, 0.32, 0.49, 'triangle', 0, 1.68]],
+  ON_ROPE_OVERLOAD: [
+    [560, 0.21, 0.45, 'string'],
+    [620, 0.23, 0.4, 'string', 0.19],
+  ],
+  ON_ROPE_BREAK: [
+    [2390, 0.24, 0.94, 'noise'],
+    [445, 0.38, 0.47, 'triangle', 0, 0.25],
+  ],
+  ON_RESCUE_SUCCESS: [
+    [600, 0.39, 0.37],
+    [1050, 0.44, 0.37, 'sine', 0.1],
+  ],
+  ON_AIR_BOOST: [
+    [1400, 0.59, 1, 'noise', 0, 0.32],
+    [130, 0.43, 0.31, 'triangle', 0, 2.9],
+  ],
+}
 export class Soundscape {
-  private voices = new Set<AudioScheduledSourceNode>()
-  private ctx?: AudioContext
-  private master?: GainNode
-  private noise?: AudioBuffer
-  private motor = 0
-  private pulse = 0
-  private breath = 0
-  private wind?: GainNode
   theme = 'stone'
-  private warn = 0
-  alarm() {
-    if (this.ctx && this.warn < this.ctx.currentTime) {
-      this.sound(this.theme === 'iron' ? 1080 : 360, 0.22, 0.62)
-      this.warn = this.ctx.currentTime + 0.45
+  mix?: AudioMixer
+  music?: DynamicMusic
+  registry = new Map<string, Asset>()
+  private until = new Map<string, number>()
+  private bed?: GainNode
+  private wind?: GainNode
+  private lastState = ''
+  private grip = false
+  private gravity = 'NORMAL'
+  private accent = 0
+  private enabled = true
+  private unavailable = false
+  private paused = false
+  private scene = ''
+  initMs = 0
+  constructor(private g: GameEngine) {
+    const activate = () => this.play()
+    document.addEventListener('pointerdown', activate, { capture: true })
+    document.addEventListener('keydown', activate, { capture: true })
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element).closest('button,summary') && !this.paused)
+          this.fx('UI', 'click', [
+            [680, 0.09, 0.18, 'triangle'],
+            [1450, 0.072, 0.19, 'noise'],
+          ])
+      },
+      true,
+    )
+  }
+  apply() {
+    this.enabled = (document.getElementById('audio') as HTMLInputElement).checked
+    for (const k of Object.keys(levels) as Channel[]) {
+      const v = (document.getElementById('vol' + k.toLowerCase()) as HTMLInputElement)?.value
+      this.mix?.volume(k, !this.enabled && k === 'MASTER' ? 0 : v ? Number(v) : levels[k])
     }
   }
-  enabled = true
   play() {
-    if (!this.ctx) {
-      const ctx = (this.ctx = new AudioContext())
-      this.master = ctx.createGain()
-      this.master.gain.value = 0.22
-      this.master.connect(ctx.destination)
-      const buffer = (this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate))
-      const data = buffer.getChannelData(0)
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-      const source = ctx.createBufferSource(),
-        filter = ctx.createBiquadFilter(),
-        wind = (this.wind = ctx.createGain())
-      source.buffer = buffer
-      source.loop = true
-      filter.frequency.value = 782
-      wind.gain.value = 0
-      source.connect(filter).connect(wind).connect(this.master)
-      source.start()
+    if (this.unavailable || this.g.mode === 'pause' || this.g.combat.menu) return
+    try {
+      if (!this.mix) {
+        const t = performance.now()
+        this.mix = new AudioMixer()
+        this.music = new DynamicMusic(this.mix)
+        this.apply()
+        this.initMs = performance.now() - t
+      }
+      this.paused = false
+      if (this.mix.ctx.state !== 'running') this.mix.ctx.resume().catch(() => {})
+      if (!this.music?.key) {
+        const menu = this.g.mode === 'title'
+        this.music?.start(menu ? 'menu' : this.theme)
+        if (!menu && this.g.mode === 'play') {
+          this.mix.listen(this.g.view.camera)
+          this.bed = this.bedLoop('field', scores[this.theme].wind)
+          this.wind = this.bedLoop('gust', 980)
+        }
+      }
+    } catch {
+      this.unavailable = true
+      this.mix?.ctx.close().catch(() => {})
+      this.mix = undefined
+      this.music = undefined
     }
-    this.ctx.resume().catch(() => {})
   }
-  private beat = 0
-  private bar = 0
-  private tempo = 0
-  music(dt: number, bpm: number, warning: boolean) {
-    this.tempo += (bpm - this.tempo) * (1 - Math.exp(-dt * 3))
-    this.beat -= dt
-    if (!bpm || this.beat > 0 || !this.enabled) return
-    this.beat = 60 / Math.max(65, this.tempo)
-    const n = this.bar++ % 8,
-      g = warning ? 0.13 : 0.48
-    if (this.theme === 'abyss') {
-      this.sound(48, 1.6, g)
-      this.sound(n % 2 ? 247 : 370, 1.8, g * 0.34, false, 0.19)
-      this.sound(205, 0.98, g * 0.51, true)
-    } else if (this.theme === 'god') {
-      for (const hz of [73, 147, 220, 294, 370]) this.sound(hz * (n > 4 ? 1.125 : 1), 1.64, g * 0.35)
-      this.sound(n % 2 ? 94 : 55, 0.68, g)
-    } else if (this.theme === 'storm') {
-      this.sound(n % 2 ? 294 : 73, 1.12, g * 0.75)
-      this.sound(550, 0.88, g * 0.41, true)
-    } else if (this.theme === 'frost') this.sound([659, 784, 988, 1175][n % 4], 1.8, g * 0.41)
-    else if (this.theme === 'desert') {
-      this.sound(96, 0.25, g * 1.3)
-      this.sound(1650, 0.14, g * 0.66, true, this.beat / 2)
-    } else if (this.theme === 'iron') {
-      this.sound(n % 2 ? 440 : 220, 0.23, g * 0.55)
-      this.sound(1550, 0.19, g * 0.46, true, this.beat * 0.25)
-    } else if (this.theme === 'magma') {
-      this.sound(54, 0.84, g * 1.3)
-      this.sound(320, 0.59, g * 0.6, true)
-    }
-    this.sound(n % 2 ? 105 : 72, 0.43, g)
-    this.sound(260, 0.22, g * 0.5, true)
-    this.sound([110, 165, 147, 130, 110, 165, 196, 147][n], 1.22, g * 0.34)
-    if (bpm > 90) this.sound(560, 0.22, g * 0.28, true, this.beat / 2)
-    if (bpm > 120) this.sound(220 + (n % 3) * 55, 0.52, g * 0.34, false, this.beat * 0.75)
-    if (bpm > 145) this.sound(96, 0.3, g * 0.74, false, this.beat * 0.5)
-  }
-  fanfare(legend: boolean) {
-    const notes = legend ? [220, 330, 440, 554, 660, 880, 1108] : [196, 294, 392, 494, 588]
-    notes.forEach((hz, i) => this.sound(hz, 1.22, 0.48, false, i * 0.165))
-  }
-  reset() {
-    this.motor = this.warn = this.beat = this.bar = this.tempo = 0
-    for (const src of this.voices) src.stop()
-    this.voices.clear()
-    this.pulse = this.breath = 0
-    if (this.ctx && this.wind) this.wind.gain.setValueAtTime(0, this.ctx.currentTime)
+  private bedLoop(id: string, hz: number) {
+    const a = asset('bed:' + this.theme + id, 'AMBIENCE', 4, false, true)
+    this.registry.set(a.id, a)
+    return this.mix?.note(a, [hz, 1, 0.001, 'noise', 0, 1, 0.25])
   }
   pause() {
-    this.ctx?.suspend().catch(() => {})
+    this.paused = true
+    this.mix?.ctx.suspend().catch(() => {})
   }
-  private sound(freq: number, duration: number, volume: number, noise = false, delay = 0, pan = 0) {
-    const ctx = this.ctx
-    if (!ctx || !this.enabled || !this.master) return
-    const time = ctx.currentTime + delay,
-      amp = ctx.createGain(),
-      filter = ctx.createBiquadFilter()
-    const src = noise ? ctx.createBufferSource() : ctx.createOscillator()
-    if ('buffer' in src) src.buffer = this.noise!
-    else {
-      src.frequency.setValueAtTime(freq, time)
-      src.frequency.exponentialRampToValueAtTime(freq * 0.6, time + duration)
-    }
-    filter.frequency.value = noise ? freq : freq * 2
-    amp.gain.setValueAtTime(0, time)
-    amp.gain.linearRampToValueAtTime(volume, time + duration * (noise ? 0.35 : 0.07))
-    amp.gain.exponentialRampToValueAtTime(0.0001, time + duration)
-    src.connect(filter).connect(amp)
-    const stereo = pan ? ctx.createStereoPanner() : undefined
-    if (stereo) {
-      stereo.pan.value = pan
-      amp.connect(stereo).connect(this.master)
-    } else amp.connect(this.master)
-    this.voices.add(src)
-    src.start(time)
-    src.stop(time + duration)
-    src.onended = () => {
-      this.voices.delete(src)
-      src.disconnect()
-      filter.disconnect()
-      stereo?.disconnect()
-      amp.disconnect()
-    }
+  reset() {
+    this.music?.stop()
+    this.mix?.clear()
+    this.bed = this.wind = undefined
+    this.scene = this.lastState = ''
+    this.accent = 0
+    this.grip = false
+    this.gravity = 'NORMAL'
+    this.until.clear()
   }
-  fracture(type: string, point: import('three').Vector3, ear: import('three').Vector3) {
-    const range = point.distanceTo(ear)
-    const vol = 1 / (1 + 0.054 * range),
-      pan = (point.x - ear.x) / Math.max(2, range)
-    const play = (hz: number, d: number, g: number, n = false, delay = 0) =>
-      this.sound(hz, d, g * vol, n, delay, pan)
-    switch (type) {
-      case 'ON_PART_CRACKED':
-        play(1480, 0.18, 0.75, true)
-        break
-      case 'ON_PART_CRITICAL':
-        play(321, 0.4, 0.65, true)
-        play(214, 0.45, 0.32)
-        break
-      case 'ON_JOINT_DISABLED':
-        play(94, 0.76, 1)
-        play(685, 0.34, 0.67, true)
-        break
-      case 'ON_ARMOR_DETACHED':
-        play(62, 0.95, 1)
-        play(457, 0.82, 1.1, true)
-        break
-      case 'ON_CORE_DESTROYED':
-        play(115, 0.94, 1.12)
-        play(832, 1.2, 1, true)
-        play(64, 1.23, 1.1, false, 0.16)
-        break
-      case 'ON_WEAKPOINT_EXPOSED':
-        play(1100, 0.61, 0.44)
-        break
-      case 'ON_DESTRUCTION_CHAIN':
-        play(620, 0.43, 0.42)
-        play(950, 0.53, 0.48, false, 0.12)
-        break
-      case 'LAND':
-        play(51, 0.73, 0.98)
-        play(335, 0.48, 0.95, true)
-        break
-    }
+  result(won: boolean) {
+    this.reset()
+    if (!this.mix) return
+    this.music?.start('menu', won)
+    if (!won) {
+      this.music?.arrange(1, 65, 0, 0, false, false, 'silent')
+      this.fx('CINEMATIC', 'defeat', [
+        [147, 2.8, 0.54, 'string', 0, 0.52, 0.19],
+        [220, 2, 0.41, 'vowel', 0.33, 0.5, 0.13],
+      ])
+    } else this.fanfare(this.theme === 'god')
   }
-  combat(e: import('./CombatConfig').CombatEvent, index: number) {
-    const pitch = [720, 122, 510, 970, 310][index]
+  private ready(id: string, sec: number) {
+    const t = this.mix?.now ?? 0
+    if ((this.until.get(id) ?? -1) > t) return false
+    this.until.set(id, t + sec)
+    return true
+  }
+  fx(bus: Exclude<Channel, 'MASTER'>, id: string, patch: Patch[], pos?: Vector3, cd = 0.056) {
+    const m = this.mix
+    if (!m || !this.enabled || this.paused || !this.ready(bus + id, cd)) return
+    const priority = bus === 'WARNING' ? (id === 'attack' ? 2 : 1) : bus === 'AMBIENCE' ? 4 : 3
+    if (priority <= 2) m.duck()
+    const a = asset(id, bus, priority, !!pos)
+    this.registry.set(bus + id, a)
+    for (const p of patch) m.note(a, p, pos)
+  }
+  alarm(id = 'hazard') {
+    const hz = id === 'oxygen' ? 1240 : id === 'grip' ? 840 : id === 'attack' ? 510 : 695
+    this.fx(
+      'WARNING',
+      id,
+      [
+        [hz, 0.3, 0.41, 'triangle'],
+        [hz * 1.34, 0.36, 0.37, 'sine', 0.14],
+      ],
+      undefined,
+      id === 'attack' ? 0.45 : 1.45,
+    )
+  }
+  fanfare(legend: boolean) {
+    this.fx(
+      'UI',
+      legend ? 'legend' : 'reward',
+      (legend ? [220, 330, 440, 554, 660, 880, 1108] : [196, 294, 392, 494, 588]).map((hz, i) => [
+        hz,
+        1.22,
+        0.34,
+        'triangle',
+        i * 0.165,
+      ]),
+      undefined,
+      0.7,
+    )
+  }
+  trade(id: string, max: boolean) {
+    const f = id === 'buy' ? 520 : id === 'learn' ? 784 : id === 'equip' ? 390 : id === 'upgrade' ? 660 : 445
+    this.fx('UI', id, [
+      [f, 0.26, 0.34, 'triangle'],
+      [1.5 * f, 0.45, 0.23, 'sine', 0.09],
+    ])
+    if (id === 'craft' || max) this.fanfare(max)
+  }
+  fracture(type: string, point: Vector3) {
+    if (!breaks[type]) return
+    this.fx('COMBAT', type, breaks[type], point)
+    if (type === 'ON_ARMOR_DETACHED' || type === 'ON_WEAKPOINT_EXPOSED')
+      this.accent = (this.mix?.now ?? 0) + 3
+  }
+  combat(e: import('./CombatConfig').CombatEvent, i: number, h?: Hit) {
+    const pitch = [720, 122, 510, 970, 310][i]
+    const play = (...patch: Patch[]) => this.fx('COMBAT', e, patch, h?.point)
     switch (e) {
       case 'ON_EQUIP':
-        this.sound(740, 0.19, 0.24)
+        play([740, 0.19, 0.24])
         break
       case 'ON_CHARGING':
-        this.sound(pitch * 0.71, 0.73, 0.24)
+        play([pitch * 0.45, 0.73, 0.23, 'triangle', 0, 2.5, 0.23])
         break
       case 'ON_WEAPON_ATTACK':
-        this.sound(pitch, index === 1 ? 0.41 : 0.19, 0.35, index < 2)
-        this.sound(pitch * 0.65, 0.16, 0.25)
+        play(...arms[i])
         break
       case 'ON_ATTACK_HIT':
-        this.sound(pitch * 0.39, 0.29, 0.53)
-        this.sound(770, 0.21, 0.56, true)
+        if (h)
+          play(
+            [h.charged ? 84 : pitch * 0.43, h.charged ? 0.56 : 0.28, 0.51, 'triangle', 0, 0.44],
+            [h.weak < 1 ? 1700 : 720, 0.22, 0.89, 'noise'],
+          )
         break
       case 'ON_CRITICAL_HIT':
-        this.sound(1740, 0.36, 0.52)
+        play([1740, 0.36, 0.42])
         break
       case 'ON_WEAKPOINT_HIT':
-        this.sound(1120, 0.27, 0.34)
+        play([1120, 0.27, 0.34])
+        break
+      case 'ON_COUNTER_ATTACK':
+        play([880, 0.46, 0.33], [1320, 0.57, 0.41, 'triangle', 0.09])
         break
       case 'ON_MOMENTUM_STRIKE':
-        this.sound(68, 0.53, 0.64)
+        play([68, 0.53, 0.64])
         break
       case 'ON_BOMB_ATTACHED':
-        this.sound(550, 0.22, 0.3)
+        play([550, 0.22, 0.3])
         break
       case 'ON_BOMB_EXPLODED':
-        this.sound(64, 1.16, 0.9)
-        this.sound(381, 0.92, 1.3, true)
+        play([87, 1.16, 0.9, 'sine', 0, 0.33], [381, 0.92, 1.3, 'noise'])
         break
       case 'ON_COUNTER_READY':
-        this.sound(1030, 0.24, 0.3)
+        play([1030, 0.24, 0.3])
         break
       case 'ON_OVERDRIVE_START':
-        this.sound(128, 0.87, 0.75)
-        this.sound(820, 0.59, 0.39, false, 0.17)
+        play([128, 0.87, 0.75, 'horn', 0, 2], [820, 0.59, 0.39, 'sine', 0.17])
         break
     }
   }
-  step(distance: number) {
-    const gain = 1 / (1 + distance * 0.055)
-    if (this.theme === 'iron') {
-      this.sound(1220, 0.37, 0.54 * gain, true)
-      this.sound(184, 0.18, 0.74 * gain, false, 0.12)
-    }
-    if (this.theme === 'magma') {
-      this.sound(48, 1.15, gain)
-      this.sound(550, 0.78, 0.4 * gain, true, 0.1)
-    }
-    this.sound(67, 0.55, 0.7 / (1 + distance * 0.055))
-    this.sound(240, 0.38, 0.72 / (1 + distance * 0.055), true)
+  step(pos: Vector3, speed = 1) {
+    const k = this.theme,
+      f = scores[k].wind
+    this.fx(
+      'TITAN',
+      'step:' + k,
+      [
+        [k === 'god' ? 52 : 76, 0.85, 0.73 + Math.min(0.32, speed * 0.085), 'sine', 0, 0.39],
+        [225, 0.68, 1.34, 'noise', 0, 0.5],
+        [f, 0.41, 0.71, 'noise', 0.07],
+        [k === 'iron' ? 291 : 94, 0.6, 0.37, k === 'iron' ? 'string' : 'triangle', 0.135, 0.68],
+      ],
+      pos,
+      0.135,
+    )
   }
-  titan(e: import('./TitanAIConfig').TitanEvent, cue: string, distance: number) {
-    const vol = 1 / (1 + distance * 0.036)
+  titan(e: import('./TitanAIConfig').TitanEvent, cue: string, pos: Vector3) {
     if (e === 'ON_ATTACK_TELEGRAPH') {
-      if (this.theme === 'storm') {
-        this.sound(1040, 0.74, vol * 0.7, true)
-        this.sound(94, 1.5, vol * 0.56, false, 0.38)
-      } else if (this.theme === 'frost') {
-        for (let k = 0; k < 3; k++) this.sound(1100 + k * 420, 0.16, vol * 0.55, false, 0.11 * k)
-      } else if (this.theme === 'desert') {
-        this.sound(120, 0.39, vol * 0.75)
-        this.sound(2190, 0.3, vol * 0.65, true, 0.32)
-      }
-      if (this.theme === 'god' || this.theme === 'abyss')
-        this.sound(this.theme === 'god' ? 146 : 53, 1.7, 0.35)
-      if (this.theme === 'iron') this.sound(970, 0.22, vol * 0.46, false, 0.12)
-      if (this.theme === 'magma') this.sound(72, 0.97, vol * 0.6)
-      this.sound(380, 0.34, vol * 0.39)
-      this.sound(210, 1.2, vol, true)
-    } else if (e === 'ON_ATTACK_START') {
-      if (cue === 'trail' || cue === 'rush' || cue === 'vortex') this.sound(970, 0.86, vol * 1.4, true)
-      else if (cue === 'roar' || cue === 'grind') {
-        this.sound(cue === 'roar' ? 116 : 83, 1.44, vol)
-        this.sound(318, 1.48, vol * 1.6, true)
-      }
-    } else if (e === 'ON_ATTACK_IMPACT' && cue !== 'collapse') {
-      this.sound(cue === 'fist' ? 92 : 63, 0.84, vol * 0.95)
-      if (['fracture', 'dust', 'fist'].includes(cue)) this.sound(480, 0.45, vol * 1.5, true)
-    } else if (e === 'ON_ENVIRONMENT_IMPACT') {
-      this.sound(58, 1.45, vol)
-      this.sound(571, 1.8, vol * 1.6, true)
-    } else if (e === 'ON_TITAN_RECOVERY') this.sound(362, 1.18, vol * 0.68, true)
-    else if (e === 'ON_TITAN_ALERT') this.event('ROAR')
+      this.alarm('attack')
+      this.fx(
+        'TITAN',
+        'prepare:' + cue,
+        [
+          [scores[this.theme].wind, 0.91, 0.94, 'noise', 0, 2, 0.16],
+          [121, 0.77, 0.48, 'horn', 0, 1.47],
+        ],
+        pos,
+      )
+    } else if (e === 'ON_TITAN_ALERT' || (e === 'ON_ATTACK_START' && cue === 'roar')) this.event('ROAR')
+    else if (e === 'ON_ATTACK_START') this.fx('TITAN', cue, [[890, 0.85, 1.17, 'noise', 0, 0.23, 0.18]], pos)
+    else if (e === 'ON_ENVIRONMENT_IMPACT' || e === 'ON_ATTACK_IMPACT')
+      this.fx(
+        'TITAN',
+        'impact:' + cue,
+        [
+          [cue === 'fist' ? 92 : 63, 1.28, 0.96, 'triangle', 0, 0.48],
+          [cue === 'trail' ? 2400 : 480, 0.84, 1.56, 'noise'],
+        ],
+        pos,
+      )
   }
   event = (e: SurvivalEvent) => {
-    switch (e) {
-      case 'ON_GRAPPLE_FIRE':
-        this.sound(1750, 0.22, 0.51, true)
-        this.sound(350, 0.17, 0.3)
-        break
-      case 'ON_GRAPPLE_HIT':
-        this.sound(990, 0.21, 0.24)
-        this.sound(120, 0.34, 0.47)
-        break
-      case 'ROPE_TAUT':
-      case 'ON_ROPE_BREAK':
-        this.sound(265, 0.3, 0.4, true)
-        break
-      case 'ON_RESCUE_SUCCESS':
-        this.sound(600, 0.39, 0.37)
-        this.sound(1050, 0.44, 0.29, false, 0.1)
-        break
-      case 'ON_AIR_BOOST':
-        this.sound(1400, 0.59, 0.85, true)
-        break
-      case 'ROAR':
-        this.sound(96, 1.45, 0.55)
-        this.sound(320, 1.58, 1, true)
-        break
-      case 'HIT':
-      case 'ON_SLIP':
-        this.sound(720, 0.42, 0.8, true)
-        this.sound(100, 0.41, 0.57)
-        break
-      case 'HOLD':
-      case 'USE':
-      case 'ON_EMERGENCY_RECOVERY':
-        this.sound(610, 0.21, 0.19)
-        break
-    }
+    const g = this.g,
+      p = g.player,
+      hook = hooks[e]
+    if (hook) this.fx('GRAPPLE', e, hook, e === 'ON_GRAPPLE_HIT' ? p.hook.head : undefined)
+    if (e === 'ROAR')
+      this.fx(
+        'TITAN',
+        'roar:' + this.theme,
+        roars[this.theme],
+        (g.beast?.head ?? g.titan.head).motion.position,
+        0.96,
+      )
+    if (e === 'HIT' || e === 'ON_SLIP' || e === 'ON_GROUND_IMPACT')
+      this.fx('PLAYER', e, [
+        [720, 0.42, 0.89, 'noise'],
+        [100, 0.41, 0.57],
+      ])
+    if (e === 'HOLD' || e === 'USE' || e === 'ON_EMERGENCY_RECOVERY')
+      this.fx('PLAYER', e, [[610, 0.21, 0.25]])
   }
-  tick(dt: number, p: PlayerController) {
-    if (!this.ctx || !this.master) return
-    this.master.gain.value = this.enabled ? 0.22 : 0
-    const s = p.survival
-    this.wind!.gain.setTargetAtTime(
-      p.height * 0.002 + p.velocity.length() * 0.009 + Math.max(0, -p.velocity.y) * 0.016,
-      this.ctx.currentTime,
-      0.12,
+
+  tick() {
+    const m = this.mix,
+      music = this.music,
+      g = this.g
+    if (!m || !music || !music.key || this.paused) return
+    const { player: p, hunt: h, field: f, beast: b } = g,
+      s = p.survival,
+      t = m.now,
+      k = this.theme,
+      z = b?.hazards
+    m.listen(g.view.camera)
+    const wet = !!p.field?.submerged,
+      gravity = p.field?.gravity.mode ?? 'NORMAL'
+    if (wet !== m.underwater) {
+      m.water(wet)
+      this.fx('AMBIENCE', 'splash', [[1170, 0.84, 1, 'noise', 0, wet ? 0.2 : 3]])
+    }
+    if (gravity !== this.gravity) {
+      this.gravity = gravity
+      this.alarm('gravity')
+      this.fx('CINEMATIC', 'gravity', [[90, 1.8, 0.48, 'vowel', 0, 4, 0.21]])
+    }
+    const phase = h.phase || 1,
+      speed = p.velocity.length(),
+      danger = !!(
+        s.crisis ||
+        p.grip.low ||
+        p.velocity.y < -11 ||
+        s.wave.warning ||
+        g.ai.state === 'TELEGRAPH' ||
+        (f?.heat ?? 0) > 70 ||
+        (z?.frost ?? 0) > 70 ||
+        (p.field?.oxygen ?? 100) < 25
+      )
+    const scene = !h.active || h.fighting ? 'fight' : h.state
+    if (scene !== this.scene) {
+      this.scene = scene
+      if (scene === 'VICTORY') music.start('menu', true)
+      if (scene === 'FINAL_STRIKE')
+        this.fx(
+          'CINEMATIC',
+          'strike',
+          [
+            [103, 1.24, 0.9, 'horn', 0, 0.31],
+            [1490, 1.1, 1.4, 'noise'],
+          ],
+          h.strike?.point,
+        )
+    }
+    const mode =
+      scene === 'VICTORY'
+        ? 'victory'
+        : scene === 'BOSS_INTRO'
+          ? 'intro'
+          : scene === 'FINAL_STRIKE' || scene === 'BOSS_DEFEATED'
+            ? 'silent'
+            : 'fight'
+    if (p.climb.current && !this.grip) {
+      this.grip = true
+      this.accent = t + 3
+    }
+    music.arrange(
+      phase,
+      h.config?.bpm ?? 0,
+      +danger,
+      +(speed > 16 || this.accent > t || (!!b?.dragon && !b.landed) || (!!b?.mech && b.legsLost > 2)),
+      h.pressure.rage >= 60,
+      phase >= h.boss.phases.length - 1,
+      mode,
     )
-    this.motor -= dt
-    if (p.hook.connected && this.motor < 0) {
-      if (Math.abs(p.hook.rope.rate) > 1) this.sound(240, 0.148, 0.131)
-      if (p.hook.rope.load > 0.46) this.sound(128, 0.15, 0.2)
-      this.motor = 0.097
+    if (!this.enabled) return
+    const bed = this.bed?.gain,
+      wind = this.wind?.gain
+    if (this.ready('environment', 0.126)) {
+      bed?.setTargetAtTime(mode === 'silent' ? 0.01 : 0.16 + 0.042 * phase + (danger ? 0.12 : 0), t, 0.24)
+      wind?.setTargetAtTime(
+        Math.min(0.76, p.height * 0.001 + speed * 0.009 + Math.max(0, -p.velocity.y) * 0.014),
+        t,
+        0.1,
+      )
     }
-    this.pulse -= dt
-    this.breath -= dt
-    if (this.pulse <= 0 && (p.grip.low || s.crisis || p.hook.rescue)) {
-      this.sound(78, 0.22, 0.61)
-      this.sound(71, 0.2, 0.44, false, 0.18)
-      this.pulse = s.crisis ? 0.53 : 0.83
+    const pos = (b?.body ?? g.titan.chest).motion.position
+    const a = scores[k].wind
+    this.fx(
+      'AMBIENCE',
+      'arena:' + k,
+      [
+        [a * 1.36, 2.2, 0.79, 'noise', 0, 0.4, 0.42],
+        [
+          k === 'frost' ? 1560 : k === 'iron' ? 440 : a * 0.33,
+          1.86,
+          0.16,
+          k === 'god' ? 'vowel' : 'triangle',
+          0.31,
+          k === 'abyss' ? 2 : 0.87,
+          0.26,
+        ],
+      ],
+      pos,
+      Math.max(1.8, 5 - phase * 0.39),
+    )
+    if (scene !== 'fight' && scene !== 'ESCAPE_SEQUENCE') return
+    if (p.hook.connected) {
+      const r = p.hook.rope
+      if (Math.abs(r.rate) > 1)
+        this.fx(
+          'GRAPPLE',
+          r.rate < 0 ? 'reel' : 'extend',
+          [[r.rate < 0 ? 302 : 187, 0.15, 0.17, 'triangle', 0, 1 + r.rate * 0.006]],
+          undefined,
+          0.09,
+        )
+      if (r.load > 0.42)
+        this.fx(
+          'GRAPPLE',
+          'tension',
+          [[103 + 173 * r.load, 0.24, 0.28 * r.load, 'string', 0, 1.05]],
+          undefined,
+          0.153,
+        )
+      if (speed > 10) this.fx('GRAPPLE', 'swing', [[455 + 22 * speed, 0.56, 0.42, 'noise']], undefined, 0.33)
     }
-    if (this.breath <= 0 && (p.grip.level || s.fatigue > 50)) {
-      this.sound(880, 0.76, 0.15 + 0.065 * p.grip.level, true)
-      this.breath = 2.7 - 0.32 * p.grip.level
+    if (this.lastState !== p.state) {
+      this.lastState = p.state
+      if (['JUMPING', 'CLIMB_JUMP', 'LANDING', 'ATTACHING', 'CLIMB_REATTACHING'].includes(p.state))
+        this.fx('PLAYER', p.state, [
+          [p.state === 'LANDING' ? 143 : 626, 0.28, 0.83, 'noise'],
+          [145, 0.2, 0.27, 'triangle', 0, 0.56],
+        ])
     }
+    if (wet && speed > 1)
+      this.fx('PLAYER', 'swim', [[820, 0.66, 0.74, 'noise', 0, 0.34, 0.12]], undefined, 0.65)
+    else if (['WALKING', 'RUNNING', 'APPROACHING'].includes(p.state) && speed > 0.4)
+      this.contact(p.position, p.state === 'RUNNING' ? 0.245 : 0.39)
+    if (p.health.value < s.stats.hp * 0.28 || s.crisis || p.hook.rescue)
+      this.fx(
+        'WARNING',
+        'pulse',
+        [
+          [78, 0.22, 0.61],
+          [71, 0.2, 0.44, 'sine', 0.18],
+        ],
+        undefined,
+        s.crisis ? 0.53 : 0.83,
+      )
+    if (p.grip.level || s.fatigue > 50 || wet)
+      this.fx(
+        'PLAYER',
+        'breath',
+        [[880, 0.86, 0.27 + 0.09 * p.grip.level, 'noise', 0, 0.61, 0.19]],
+        undefined,
+        2.7 - 0.32 * p.grip.level,
+      )
+    const risk =
+      (p.field?.oxygen ?? 100) < 25
+        ? 'oxygen'
+        : s.crisis || p.grip.low
+          ? 'grip'
+          : s.wave.warning
+            ? 'shake'
+            : s.balance < 25
+              ? 'balance'
+              : p.energy < 10
+                ? 'energy'
+                : (f?.heat ?? 0) > 74
+                  ? 'heat'
+                  : (z?.frost ?? 0) > 74
+                    ? 'frost'
+                    : ''
+    if (risk) this.alarm(risk)
+  }
+  contact(pos: Vector3, cd = 0.12) {
+    const a = this.g.player.climb.current
+    this.fx(
+      'PLAYER',
+      'contact:' + (a?.surface ?? this.theme),
+      [
+        [a ? 1480 : scores[this.theme].wind + 265, 0.22, 0.54, 'noise'],
+        [a ? 338 : 134, 0.17, 0.23, 'triangle', 0, 0.51],
+      ],
+      pos,
+      cd,
+    )
   }
 }

@@ -67,7 +67,7 @@ export class FractureFX {
     }
     system.debris.onLand = (p) => {
       world.burst(p)
-      sound.fracture('LAND', p, system.player.position)
+      sound.fracture('LAND', p)
     }
     system.subscribe((e) => {
       const z = system.d.get(e.partId)
@@ -86,7 +86,7 @@ export class FractureFX {
         }
       }
       if (e.type === 'ON_PART_CRACKED' || e.type === 'ON_PART_CRITICAL') world.burst(e.point, false)
-      sound.fracture(e.type, e.point, system.player.position)
+      sound.fracture(e.type, e.point)
       if (['ON_ARMOR_DETACHED', 'ON_CORE_DESTROYED', 'ON_TITAN_KNEEL'].includes(e.type)) {
         const p = z.plate ? temp.copy(z.center).applyMatrix4(z.part.matrixWorld) : e.point
         world.burst(p)
