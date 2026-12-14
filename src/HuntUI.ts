@@ -1,3 +1,5 @@
+import { ending, master } from './Campaign'
+import { modes } from './MotionField'
 import { heatName } from './BossField'
 import { rageNames, roster, registry, stone, devices } from './BossConfig'
 import { levels, clock, validate, saveKey, HuntRecords, capture } from './HuntRecords'
@@ -46,6 +48,7 @@ export class HuntUI {
       const n = this.lesson,
         z = b.hazards
       p.health.invincible = true
+      if (b.end) return b.end.train(n, view)
       const key = b.dragon
         ? ['', 'Tail5', '', 'Wing-1:1', 'Tail3', 'WingArmor0', 'WingArmor1']
         : b.ice
@@ -175,6 +178,20 @@ export class HuntUI {
     this.panel.onclick = (e) => {
       const action = (e.target as Element).closest('button')?.dataset.action
       if (!action) return
+      if (action === 'records') {
+        const block = this.panel.querySelector('details.archive') as HTMLDetailsElement
+        block.open = true
+        block.scrollIntoView()
+        return
+      }
+      if (action === 'lessons') {
+        g.change('title')
+        this.page('BOSS_SELECTION')
+        const list = this.panel.querySelector('details')!
+        list.open = true
+        list.scrollIntoView()
+        return
+      }
       if (action === 'retry' || action === 'start') this.launch(action === 'retry')
       if (action === 'home' || action === 'training') {
         g.change('title')
@@ -317,6 +334,8 @@ export class HuntUI {
           )
           .join('') +
         '</details>'
+      content +=
+        '<details class="archive"><summary>VIEW RECORDS · 누적 기록</summary>' + master(data) + '</details>'
       nav = home
     } else if (state === 'LOADOUT_SELECTION') {
       content =
@@ -452,10 +471,24 @@ export class HuntUI {
       nav =
         (rewards ? option('result', 'RESULT') : option('reward', 'REWARDS')) +
         retry +
-        (next.implemented && data.unlocked.includes(next.id)
+        (next?.implemented && data.unlocked.includes(next.id)
           ? option(next.id, 'NEXT BOSS')
           : '<button disabled>NEXT BOSS · 준비 중</button>') +
         select +
+        home
+    }
+    if (r && b.model === 'god' && s) {
+      content +=
+        '<p>' +
+        (h.receipt?.bonus ? '◆ TITAN CONQUEROR · 최초 클리어 10,000 크레딧 포함' : '') +
+        '</p><details open class="archive"><summary>VIEW RECORDS · 전체 클리어 기록</summary>' +
+        master(data) +
+        '</details>'
+      nav =
+        select +
+        option('retry', 'RETRY FINAL BOSS') +
+        option('records', 'VIEW RECORDS') +
+        option('lessons', 'TRAINING MODE') +
         home
     }
     this.panel.innerHTML =
@@ -566,7 +599,15 @@ export class HuntUI {
           : id === 'Final' && !d.get('Primary').detached
             ? 'SHIELDED'
             : 'LOCKED'
-      phase.textContent = 'PHASE　' + pad(h.phase) + ' / 05　 ·　' + h.config.name + '　 ·　 ' + clock(h.time)
+      phase.textContent =
+        'PHASE　' +
+        pad(h.phase) +
+        ' / ' +
+        pad(h.boss.phases.length) +
+        '　 ·　' +
+        h.config.name +
+        '　 ·　 ' +
+        clock(h.time)
       const text =
         '<b>RAGE　' +
         rageNames[h.pressure.tier] +
@@ -610,6 +651,8 @@ export class HuntUI {
                 '폭풍의 협곡',
                 '얼어붙은 심연',
                 '사막의 황무지',
+                '심해의 심연',
+                '세계의 종말',
               ][registry.indexOf(h.boss)]
         kicker = 'TITAN CLIMBER　—　BOSS ' + pad(registry.indexOf(h.boss) + 1)
         break
@@ -645,7 +688,7 @@ export class HuntUI {
         title = h.escaped ? 'SAFE ZONE REACHED' : 'TITAN COLLAPSING'
         line = h.escaped ? 'TITAN DEFEATED' : 'Space 이탈　·　F 갈고리　·　Shift 부스터　·　옆으로 8m 이탈'
         kicker = h.escaped
-          ? 'PHASE 05　/　TITAN FALL'
+          ? 'PHASE ' + pad(h.phase) + '　/　' + h.config.name
           : (h.age < 3 ? 'EVACUATE IMMEDIATELY' : 'GRAPPLE TO SAFETY') +
             '　 /　 ' +
             Math.ceil(h.boss.collapse - h.age)
@@ -655,9 +698,19 @@ export class HuntUI {
         kicker = h.boss.name + ' DEFEATED'
         title = 'TITAN CONQUERED'
         line = 'MISSION COMPLETE'
+        if (beast?.divine) {
+          ;[kicker, title, line] = ending(h.age)
+          if (h.age > 10) sound.music(dt, 73, false)
+        }
         break
     }
-    cine.hidden = !title
+    if (escape && beast?.end) {
+      if (!h.escaped)
+        line = beast.ocean ? 'Space 수면 상승 · F 해상 기지' : 'ESCAPE NOW · F 청록 비상 발판 → 휠 ↑ → E'
+      if (h.age >= 2) line += '　Ctrl+Space 스킵'
+    }
+    if (h.state === 'BOSS_INTRO' && beast?.divine && h.age > 3) kicker = 'THE FINAL COLOSSUS'
+    cine.hidden = !title && !kicker
     if (title) {
       const text =
         '<small>' +
@@ -708,6 +761,7 @@ export class HuntUI {
     }
     const reach = (n: number) => {
       if (!h.fighting) return
+      if (this.g.beast?.end) return this.g.beast.end.reach(n)
       if (this.g.beast) {
         for (const id of ['WingArmor0', 'Port', ...(n >= 3 ? ['WingArmor1', 'Starboard'] : [])]) ds.reduce(id)
         if (n >= 3 && this.g.beast.dragon && !this.g.beast.landed) this.g.advance(5)
@@ -751,6 +805,77 @@ export class HuntUI {
       if (n >= 5) ds.reduce('Final')
     }
     for (let n = 2; n <= 5; n++) btn('P' + n + ' 진입', () => reach(n))
+    for (const n of [6, 7])
+      btn('GOD P' + n, () => {
+        if (this.g.beast?.divine) reach(n)
+      })
+    for (const mode of modes)
+      btn(mode, () => {
+        const e = this.g.beast?.end
+        if (e?.b.divine) e.field.gravity.override = mode
+      })
+    for (const key of [
+      '수면',
+      '수심 35',
+      '수심 80',
+      '산소 5',
+      '해류',
+      '소용돌이',
+      '침몰',
+      '중력 세기',
+      '중첩',
+      '전장 붕괴',
+      '봉인 해제',
+      '엔딩',
+    ])
+      btn(key, () => {
+        const e = this.g.beast?.end
+        if (!e) return
+        const { field: f, b } = e,
+          p = b.p
+        if (key.startsWith('수')) {
+          p.hook.reset()
+          p.climb.detach()
+          f.support = undefined
+          p.position.set(0, key === '수면' ? 100 : key === '수심 35' ? 65 : 20, 54)
+        }
+        if (key === '산소 5') f.oxygen = 5
+        if (key === '해류') f.currentScale = f.currentScale === 1 ? 3 : 1
+        if (key === '소용돌이') {
+          b.hazards.center.copy(p.position)
+          f.vortex = 8
+        }
+        if (key === '침몰') f.sink()
+        if (key === '중력 세기') f.gravity.scale = f.gravity.scale === 1 ? 1.5 : 1
+        if (key === '중첩') {
+          f.gravity.override = undefined
+          f.gravity.fields.push({
+            id: 'test',
+            mode: 'SIDE',
+            point: p.position.clone(),
+            radius: 22,
+            expires: e.clock + 8,
+            priority: 8,
+          })
+        }
+        if (key === '전장 붕괴') e.forcedStage = 4
+        if (b.divine && key === '봉인 해제') {
+          reach(6)
+          ds.reduce('Head')
+          ds.reduce('Seal')
+        }
+        if (b.divine && key === '엔딩') {
+          reach(7)
+          if (h.state === 'FINAL_STRIKE') this.g.advance(26)
+        }
+      })
+    for (let j = 0; j < 8; j++) {
+      btn('촉수 ' + j, () => {
+        const e = this.g.beast?.end
+        if (e) e.forcedJoint = j
+      })
+      btn('기부 ' + j, () => ds.reduce('Organ' + j))
+    }
     btn('격앙 +20', () => h.rage(20))
     btn('격앙 -20', () => h.rage(-20))
     btn('가슴 핵 50%', () => {

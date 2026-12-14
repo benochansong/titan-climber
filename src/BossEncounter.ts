@@ -101,6 +101,7 @@ export class BossEncounterSystem {
       if (h.partId === 'Final' && h.remaining <= 0 && c.p.health.value > 0) this.strike ??= h
     })
     c.p.survival.events.subscribe((e) => {
+      if (this.fighting && e === 'ON_GRAPPLE_ATTACH') this.tally.hooks++
       if (this.fighting && e === 'ON_RESCUE_SUCCESS') this.tally.rescues++
     })
   }
@@ -163,6 +164,7 @@ export class BossEncounterSystem {
   begin(retry = false) {
     this.close()
     this.id = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random()
+    if (retry) this.tally.retries++
     if (retry) {
       this.enter('RESTARTING')
       this.emit('MISSION_RESTART')
@@ -199,7 +201,7 @@ export class BossEncounterSystem {
       this.anger = 10
       this.rage(Math.max(0, 70 - this.pressure.rage))
     }
-    if (this.phase === 4) {
+    if (this.phase === this.boss.phases.length - 1) {
       if (this.boss !== stone) this.emit('PRIMARY_CORE_DESTROYED')
       if (this.boss === stone && this.c.damage.open('Final')) this.emit('FINAL_CORE_UNLOCKED')
       this.emit('FINAL_BATTLE_START')
@@ -230,7 +232,11 @@ export class BossEncounterSystem {
     }
     const prev = this.phase
     while (this.phase < this.boss.phases.length - 1 && this.boss.phases[this.phase].enter(damage)) this.next()
-    if ((this.strike || this.tainted) && this.boss.defeat(damage) && this.phase === 4) {
+    if (
+      (this.strike || this.tainted) &&
+      this.boss.defeat(damage) &&
+      this.phase === this.boss.phases.length - 1
+    ) {
       this.stats = capture(this.c, this.tally, this.time)
       this.enter('FINAL_STRIKE')
       this.next()
@@ -256,7 +262,7 @@ export class BossEncounterSystem {
       this.enter('PHASE_TRANSITION')
       ai.next = Math.max(ai.next, ai.time + 1.8)
     } else if (this.state === 'PHASE_TRANSITION' && this.age >= 1.8)
-      this.enter(this.phase === 4 ? 'FINAL_BATTLE' : 'BATTLE_ACTIVE')
+      this.enter(this.phase === this.boss.phases.length - 1 ? 'FINAL_BATTLE' : 'BATTLE_ACTIVE')
   }
   cinema(dt: number, skip = false, safe = false) {
     if (!this.active || this.fighting || this.state === 'PAUSED') return
@@ -296,7 +302,10 @@ export class BossEncounterSystem {
           this.escaped = true
           this.emit('ESCAPE_SUCCESS')
         }
-        if (this.age >= this.boss.collapse) {
+        if (
+          this.age >= this.boss.collapse ||
+          (skip && this.age > 2 && (this.boss.model === 'god' || this.boss.model === 'abyss'))
+        ) {
           this.emit('TITAN_COLLAPSE_END')
           this.enter('VICTORY')
           this.emit('MISSION_COMPLETE')
@@ -304,7 +313,14 @@ export class BossEncounterSystem {
           this.result = evaluate(stats, this.escaped)
           this.emit('RESULT_CALCULATED')
           if (!this.tainted) {
-            this.receipt = this.records.grant(this.id, this.boss, stats, this.result.score)
+            this.receipt = this.records.grant(
+              this.id,
+              this.boss,
+              stats,
+              this.result.score,
+              this.strike?.weapon,
+              this.escaped,
+            )
             if (this.receipt) {
               this.emit('REWARD_GRANTED')
               if (this.receipt.unlocked) this.emit('BOSS_UNLOCKED')

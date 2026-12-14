@@ -13,6 +13,7 @@ const bursts: Record<Equipment, [number, number, number, number]> = {
   BOMB: [0xff6222, 1, 1, 0],
 }
 export class HuntStage {
+  private retreat = 0
   private burst = new T.Group()
   private ring = new T.Mesh(
     new T.RingGeometry(0.85, 1, 56),
@@ -128,7 +129,7 @@ export class HuntStage {
         if (entry) view.track(player, entry.world)
         g.input.reset()
       }
-      if (type === 'ON_BOSS_PHASE_CHANGED' && phase < 5) {
+      if (type === 'ON_BOSS_PHASE_CHANGED' && phase < hunt.boss.phases.length) {
         view.shake = 0.22
         sound.event('ROAR')
         for (const b of titan.sides) world.burst(b.foot.motion.position)
@@ -143,9 +144,16 @@ export class HuntStage {
         g.combat.freeze = view.reduced ? 0 : 0.18
       }
       if (type === 'ON_ESCAPE_START') {
+        this.retreat = 0
+        if (g.beast?.divine && player.field) player.field.gravity.override = 'REDUCED'
         this.burst.visible = false
         this.beacon.visible = true
         this.beacon.position.copy(g.ai.position)
+        if (g.beast?.ocean) this.beacon.position.y = 100
+        if (g.beast?.end) {
+          player.grip.value = 100
+          player.survival.energy = 100
+        }
         this.beacon.rotation.y = g.ai.yaw
         this.beacon.updateMatrixWorld(true)
         for (const a of this.anchors) {
@@ -249,7 +257,16 @@ export class HuntStage {
             cam.position.z -= 22
           }
           cam.lookAt(0, b.altitude * (0.65 + 0.35 * k) * t.root.scale.y, -4)
-          if (Math.floor(u * 6) !== Math.floor((u - dt) * 6) && k < 0.7)
+          if (b.ocean) {
+            cam.position.set(61 - 50 * k, 106 + 34 * k, -83)
+            cam.lookAt(0, 98, -8)
+          }
+          if (b.divine) {
+            const pull = smooth(k, 0.1, 0.81)
+            cam.position.set(17 + 73 * pull, 3 + 111 * pull, 51 + 158 * pull)
+            cam.lookAt(0, 9 + 96 * pull, 0)
+          }
+          if (b.legs.length && Math.floor(u * 6) !== Math.floor((u - dt) * 6) && k < 0.7)
             world.burst(b.legs[Math.floor(u * 6) % b.legs.length].foot.motion.position)
           if (k > 0.55 && k - dt / h.boss.intro <= 0.55) this.g.sound.event('ROAR')
           break
@@ -314,6 +331,27 @@ export class HuntStage {
         if (u < 2) this.shatter(u + 1)
         else this.fragments.visible = false
         p.health.invincible = true
+        const field = p.field
+        if (field) {
+          if (this.g.beast?.ocean) field.water(dt, i, this.g.beast.end!.clock)
+          else field.gravity.update(dt, p.position, u, 'REDUCED', () => true)
+        }
+        if (field && this.g.beast?.divine && !h.escaped) {
+          const next = field.decks[23 + this.retreat]
+          if (next && p.climb.current === next.anchor) this.retreat++
+          const target = field.decks[23 + this.retreat]
+          if (
+            target &&
+            p.climb.current &&
+            p.position.distanceTo(target.anchor.world) < 40 &&
+            !i.aim &&
+            !p.hook.firing
+          ) {
+            view.track(p, target.anchor.world)
+          }
+          if (p.hook.connected && i.reaching)
+            i.grab = !!p.hook.anchor && p.position.distanceTo(p.hook.anchor.world) < 3.7
+        }
         p.update(dt, i, view.yaw)
         view.update(dt, p, i)
         const v = this.target.copy(p.position).sub(ai.position).applyAxisAngle(up, -ai.yaw)
@@ -323,27 +361,42 @@ export class HuntStage {
             !p.hook.connected &&
             p.height < 0.08 &&
             (Math.abs(v.x) > 8 || v.z > 21 || v.z < -5)) ||
+          !!field?.support?.permanent ||
           p.climb.current?.titanId === 'ruins' ||
           p.climb.current?.titanId === 'field'
+        if (field && this.g.beast?.divine) {
+          const d = field.support?.id ?? p.climb.current?.id
+          if (d === 'Haven23' || d === 'Haven24') safe = false
+          if (d === 'Haven25') safe = true
+        }
         break
       }
       case 'VICTORY': {
         const pull = view.reduced ? 1 : smooth(u, 0, h.boss.victory)
-        if (this.g.beast) {
+        if (this.g.beast?.end) {
+          const sea = this.g.beast.ocean
+          if (!sea && u > 10 && u < 14) {
+            cam.position.copy(p.position).add(this.target.set(3, 2, 4))
+            cam.lookAt(p.position)
+          } else {
+            cam.position.set(Math.sin(u * 0.15) * 80, sea ? 116 : 41 + pull * 32, sea ? 89 : 156)
+            cam.lookAt(0, sea ? 94 : 21, 0)
+          }
+        } else if (this.g.beast) {
           cam.position.copy(ai.position).add(this.target.set(38 + 20 * pull, 24, 39 + 18 * pull))
           cam.lookAt(this.g.beast.body.motion.position)
         } else this.tableau(0.92 + 0.45 * pull)
         break
       }
     }
-    if (h.phase === 5) {
+    if (h.phase === h.boss.phases.length) {
       combat.destruction.debris.step(dt)
       combat.destruction.slow = 0
       combatFX.update(dt)
       fractureFX.update(dt)
     }
     world.update(dt)
-    h.cinema(dt, i.jump, safe)
+    h.cinema(dt, i.jump && (!p.field || h.state !== 'ESCAPE_SEQUENCE' || i.hold), safe)
     i.consume()
   }
 }

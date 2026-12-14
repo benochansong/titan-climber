@@ -92,7 +92,7 @@ export class DestructionSystem {
   notice = ''
   noticeTime = 0
   get ready() {
-    return this.phase === 5
+    return this.phase === this.d.boss.phases.length
   }
   get player() {
     return this.ai.player

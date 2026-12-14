@@ -1,3 +1,4 @@
+import { buildLeviathan, buildColossus } from './FinalRig'
 import * as T from 'three'
 import { TitanBodyPart as Part } from './TitanBodyPart'
 import { ClimbAnchor, type Route } from './ClimbAnchor'
@@ -23,6 +24,9 @@ type Leg = {
 }
 const sides = [-1, 1]
 export class CreatureRig {
+  readonly ocean: boolean
+  readonly divine: boolean
+  readonly tendrils: Part[][] = []
   readonly dragon: boolean
   readonly ice: boolean
   readonly mech: boolean
@@ -64,6 +68,23 @@ export class CreatureRig {
     const dragon = (this.dragon = t.variant === 'storm'),
       ice = (this.ice = t.variant === 'frost'),
       mech = (this.mech = t.variant === 'desert')
+    this.ocean = t.variant === 'abyss'
+    this.divine = t.variant === 'god'
+    if (this.ocean || this.divine) {
+      this.shell = this.ocean ? 0x102641 : 0x1c182b
+      this.trim = this.ocean ? 0x36567d : 0xc58b36
+      this.light = this.ocean ? 0x33ffeb : 0xffecaa
+      this.width = this.ocean ? 10 : 22
+      this.depth = this.ocean ? 15 : 13
+      this.base = this.ocean ? 96 : 0
+      const r = this.ocean ? buildLeviathan(this) : buildColossus(this)
+      this.body = r.body
+      this.head = r.head
+      this.neck = r.neck
+      this.rail = []
+      this.bake()
+      return
+    }
     const shell = (this.shell = dragon ? 0x203961 : ice ? 0x5182a4 : 0x242331),
       trim = (this.trim = dragon ? 0x90accb : ice ? 0xb6e5ee : 0xc58c3b),
       light = (this.light = dragon ? 0x46dfff : ice ? 0x86ffff : 0xff4926)
@@ -265,6 +286,10 @@ export class CreatureRig {
     ])
     this.link(hatch.at(-1)!, center[0])
     this.rail = hatch
+    this.bake()
+  }
+  private bake() {
+    const { t, d } = this
     for (const part of t.parts) {
       part.finish()
       this.register(part.surface, /Foot/.test(part.name))
@@ -293,21 +318,21 @@ export class CreatureRig {
     this.d.collision.register(m, solid)
     this.collisions.push(m)
   }
-  private zone(id: string, p: Part, hp: number) {
+  zone(id: string, p: Part, hp: number) {
     const z = new Zone(id, p, hp)
     z.titanId = this.d.boss.id
     z.reset(this.d.rules)
     this.d.zones.set(id, z)
     return z
   }
-  private part(parent: T.Group, id: string, pos: XYZ, hp = this.d.boss.hp[id]) {
+  part(parent: T.Group, id: string, pos: XYZ, hp = this.d.boss.hp[id]) {
     const p = new Part(parent, id, pos, this.rand)
     this.t.parts.push(p)
     this.nodes.set(id, p)
     this.zone(id, p, hp)
     return p
   }
-  private socket(p: Part, y: number, inner?: string) {
+  socket(p: Part, y: number, inner?: string) {
     const zone = this.d.get(p.name)
     zone.center.set(0, y, 0)
     if (inner) this.zone(inner, p, this.d.boss.hp[inner] ?? 400).center.copy(zone.center)
@@ -322,12 +347,12 @@ export class CreatureRig {
     p.add(mesh)
     this.sockets.set(p.name, mesh)
   }
-  private link(a: ClimbAnchor, b: ClimbAnchor) {
+  link(a: ClimbAnchor, b: ClimbAnchor) {
     a.connect(b)
     a.forward = b
     b.back ??= a
   }
-  private path(r: Route, points: [Part, XYZ, XYZ?][]) {
+  path(r: Route, points: [Part, XYZ, XYZ?][]) {
     const path: ClimbAnchor[] = []
     for (const [p, pos, n = [0, 1, 0.21]] of points) {
       const id = r + '-' + this.t.anchors.length,
@@ -361,6 +386,7 @@ export class CreatureRig {
       if (path.length) this.link(path.at(-1)!, a)
       path.push(a)
       this.t.anchors.push(a)
+      if (this.divine || this.ocean) continue
       const base = a.local.clone().addScaledVector(a.localNormal, -0.26)
       const marker = new Sculpt()
       const rot = new T.Euler().setFromQuaternion(

@@ -49,7 +49,14 @@ export class Soundscape {
     this.beat = 60 / Math.max(65, this.tempo)
     const n = this.bar++ % 8,
       g = warning ? 0.13 : 0.48
-    if (this.theme === 'storm') {
+    if (this.theme === 'abyss') {
+      this.sound(48, 1.6, g)
+      this.sound(n % 2 ? 247 : 370, 1.8, g * 0.34, false, 0.19)
+      this.sound(205, 0.98, g * 0.51, true)
+    } else if (this.theme === 'god') {
+      for (const hz of [73, 147, 220, 294, 370]) this.sound(hz * (n > 4 ? 1.125 : 1), 1.64, g * 0.35)
+      this.sound(n % 2 ? 94 : 55, 0.68, g)
+    } else if (this.theme === 'storm') {
       this.sound(n % 2 ? 294 : 73, 1.12, g * 0.75)
       this.sound(550, 0.88, g * 0.41, true)
     } else if (this.theme === 'frost') this.sound([659, 784, 988, 1175][n % 4], 1.8, g * 0.41)
@@ -224,6 +231,8 @@ export class Soundscape {
         this.sound(120, 0.39, vol * 0.75)
         this.sound(2190, 0.3, vol * 0.65, true, 0.32)
       }
+      if (this.theme === 'god' || this.theme === 'abyss')
+        this.sound(this.theme === 'god' ? 146 : 53, 1.7, 0.35)
       if (this.theme === 'iron') this.sound(970, 0.22, vol * 0.46, false, 0.12)
       if (this.theme === 'magma') this.sound(72, 0.97, vol * 0.6)
       this.sound(380, 0.34, vol * 0.39)

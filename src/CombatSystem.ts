@@ -634,6 +634,11 @@ export class CombatSystem {
   private flight(dt: number) {
     for (const shot of this.shots) {
       if (!shot.remaining || !shot.strike) continue
+      const env = this.p.field
+      if (env)
+        shot.direction
+          .addScaledVector(env.wet ? env.current : env.gravity.vector, dt / shot.speed)
+          .normalize()
       const distance = Math.min(shot.remaining, shot.speed * dt)
       const h = this.damage.cast(shot.pos, shot.direction, distance)
       shot.remaining -= distance
@@ -708,8 +713,8 @@ export class CombatSystem {
             shot.firedFrom.copy(this.origin)
             shot.pos.copy(this.origin)
             shot.direction.copy(a.dir)
-            shot.speed = a.w.speed
-            shot.remaining = a.w.range
+            shot.speed = a.w.speed * (p.field?.wet ? 0.7 : 1)
+            shot.remaining = a.w.range * (p.field?.wet ? 0.8 : 1)
             shot.strike = a.strike
             this.recoil = 0.095
             if (p.hook.connected) p.velocity.addScaledVector(a.dir, a.w.id === 'RIFLE' ? -0.47 : -0.16)

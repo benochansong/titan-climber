@@ -269,7 +269,7 @@ export async function huntBrowser(page, shot) {
   const snapshots = []
   for (const boss of ['iron', 'magma']) {
     for (let n = 1; n <= 6; n++) {
-      await page.locator('#campaign summary').click()
+      await page.locator('#campaign summary').first().click()
       await click('practice-' + boss + '-' + n)
       await page.evaluate(() => game.advance(0.52))
       assert.ok(await page.evaluate(() => game.hunt.tainted && !game.ai.automatic && game.hunt.fighting))

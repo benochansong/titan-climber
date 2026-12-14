@@ -5,7 +5,7 @@ import { config } from './GameConfig'
 
 export type Kind =
   'NORMAL' | 'HANDHOLD' | 'FOOTHOLD' | 'REST' | 'UNSTABLE' | 'OVERHANG' | 'JUMP' | 'JOINT' | 'WEAKPOINT'
-export type Route = 'A' | 'B' | 'C' | 'D'
+export type Route = 'A' | 'B' | 'C' | 'D' | 'E'
 export const surfaces = {
   stable: { cost: 1, speed: 1, stability: 1 },
   smooth: { cost: 1.7, speed: 0.82, stability: 0.69 },
@@ -64,7 +64,7 @@ export class ClimbAnchor {
     return this.damage >= 2 ? surfaces.broken : surfaces[this.surface]
   }
   get difficulty() {
-    return 'ABCD'.indexOf(this.route) + 1
+    return 'ABCDE'.indexOf(this.route) + 1
   }
   constructor(
     readonly id: string,

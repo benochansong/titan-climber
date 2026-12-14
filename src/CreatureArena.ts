@@ -1,3 +1,4 @@
+import { FinalArena } from './FinalArena'
 import * as T from 'three'
 import { Sculpt, randomSource, type XYZ } from './art'
 import { ClimbAnchor } from './ClimbAnchor'
@@ -5,6 +6,7 @@ import type { Creature } from './Creature'
 
 const V = T.Vector3
 export class CreatureArena {
+  finale?: FinalArena
   root = new T.Group()
   private previous
   private hidden: T.Object3D[] = []
@@ -58,7 +60,10 @@ export class CreatureArena {
     scene.add(root)
     const floor = new T.Mesh(
       new T.CircleGeometry(r + 40, 80),
-      new T.MeshStandardMaterial({ color: dragon ? 0x424857 : ice ? 0xb0c9dc : 0xbc7c48, roughness: 0.79 }),
+      new T.MeshStandardMaterial({
+        color: b.ocean ? 0x0f2942 : b.divine ? 0x403349 : dragon ? 0x424857 : ice ? 0xb0c9dc : 0xbc7c48,
+        roughness: 0.79,
+      }),
     )
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
@@ -70,7 +75,11 @@ export class CreatureArena {
         depthWrite: false,
         uniforms: {
           haze: { value: this.fog.color },
-          zenith: { value: new T.Color(dragon ? 0x101633 : ice ? 0x245589 : 0x5c5160) },
+          zenith: {
+            value: new T.Color(
+              b.ocean ? 0x071938 : b.divine ? 0x180c32 : dragon ? 0x101633 : ice ? 0x245589 : 0x5c5160,
+            ),
+          },
           time: { value: 0 },
         },
         vertexShader:
@@ -95,7 +104,12 @@ export class CreatureArena {
         x = Math.cos(theta) * r,
         z = Math.sin(theta) * r,
         h = 15 + rand() * (mech ? 33 : 85)
-      art.stone(ice ? 0x8aacbf : dragon ? 0x38415a : 0x88543f, [x, 0, z], [31, h * 2, 34], [0, theta, 0.12])
+      art.stone(
+        b.end ? b.shell : ice ? 0x8aacbf : dragon ? 0x38415a : 0x88543f,
+        [x, 0, z],
+        [31, h * 2, 34],
+        [0, theta, 0.12],
+      )
       if (ice) art.add(new T.ConeGeometry(13, h * 0.7, 5), 0xc9f5fb, [x, h, z], [0.1, 0, 0.25])
       if (dragon && j % 3 === 0) art.stone(0x3c4959, [x * 0.62, h + 24, z * 0.62], [19, 13, 21])
       if (mech && j % 3 === 0) {
@@ -115,7 +129,7 @@ export class CreatureArena {
       )
     }
     const nodes: XYZ[] = []
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < (b.end ? 0 : 12); j++) {
       const theta = (j * Math.PI) / 6
       nodes.push([
         Math.cos(theta) * (dragon ? 91 : 65) - (dragon ? 40 : 0),
@@ -191,7 +205,7 @@ export class CreatureArena {
       }),
     )
     this.draft.position.set(dragon ? 4 : 0, dragon ? 14.5 : 0.25, dragon ? 39 : 34)
-    this.draft.visible = !mech
+    this.draft.visible = !mech && !b.end
     root.add(this.draft)
     if (ice) {
       const a = new Sculpt()
@@ -248,6 +262,7 @@ export class CreatureArena {
       }),
     )
     root.add(this.snow)
+    if (b.end) this.finale = new FinalArena(b, root)
     root.updateMatrixWorld(true)
     this.draw(new T.PerspectiveCamera(), 'MEDIUM')
   }
@@ -264,6 +279,7 @@ export class CreatureArena {
     this.sky.position.copy(camera.position)
     this.sky.material.uniforms.time.value = t
     this.fog.density = 0.005 + h.weather * (b.mech ? 0.0042 : 0.0019)
+    this.finale?.draw(camera, this.fog, quality)
     this.snow.position.copy(camera.position)
     const count = quality === 'LOW' ? 140 : quality === 'HIGH' ? 640 : 340
     this.snow.geometry.setDrawRange(
@@ -271,7 +287,18 @@ export class CreatureArena {
       Math.round(count * (b.ice ? 0.7 + h.weather * 0.1 : 0.2 + h.weather * 0.24)),
     )
     for (let j = 0; j < count * 3; j++) {
-      const delta = j % 3 === 1 ? (b.ice ? -3 : b.dragon ? -12 : 0.4) : j % 3 === 0 ? h.wind.x + 1 : h.wind.z
+      const delta =
+        j % 3 === 1
+          ? b.ocean
+            ? 1.35
+            : b.ice
+              ? -3
+              : b.dragon
+                ? -12
+                : 0.4
+          : j % 3 === 0
+            ? h.wind.x + 1
+            : h.wind.z
       this.particles[j] = T.MathUtils.euclideanModulo(this.particles[j] + dt * delta + 27, 54) - 27
     }
     this.snow.geometry.attributes.position.needsUpdate = true
@@ -336,7 +363,8 @@ export class CreatureArena {
       this.hardware.instanceMatrix.needsUpdate = true
     }
     for (const p of b.t.parts) {
-      p.surface.castShadow = !far && quality !== 'LOW'
+      p.surface.castShadow =
+        (b.end ? camera.position.distanceToSquared(p.motion.position) < 45 ** 2 : !far) && quality !== 'LOW'
       for (const o of p.children)
         if (o instanceof T.Mesh && o !== p.surface && !o.userData.marker && !o.userData.owner)
           o.visible = !far || !o.castShadow

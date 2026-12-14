@@ -1,4 +1,4 @@
-import { beastPatterns, ironPatterns, magmaPatterns } from './BossPatterns'
+import { lastPatterns, beastPatterns, ironPatterns, magmaPatterns } from './BossPatterns'
 import type { PartDamage } from './PartDamage'
 import type { AttackId } from './TitanAIConfig'
 
@@ -9,8 +9,8 @@ export const roster = [
   ['storm', 'STORM DRAGON', '폭풍의 지배자', '비행형', '80 m'],
   ['frost', 'FROST BEHEMOTH', '빙하의 괴수', '빙하형', '65 m'],
   ['desert', 'DESERT REAPER', '사막의 사신', '절지형', '90 m'],
-  ['abyss', 'ABYSS LEVIATHAN', '심해의 지배자', '해양형', '미정'],
-  ['god', 'GOD OF TITANS', '거인의 신', '신격형', '미정'],
+  ['abyss', 'ABYSS LEVIATHAN', '심해의 지배자', '해양형', '120 m'],
+  ['god', 'GOD OF TITANS', '거인의 신', '신격형', '200 m'],
 ].map(([id, name, subtitle, kind, size], index) => ({
   id,
   name,
@@ -18,7 +18,7 @@ export const roster = [
   kind,
   size,
   index,
-  implemented: index < 6,
+  implemented: true,
 }))
 
 export type Phase = {
@@ -40,8 +40,17 @@ export type BossDefinition = {
   id: string
   name: string
   stage: string
-  model: 'stone' | 'iron' | 'magma' | 'storm' | 'frost' | 'desert'
-  body: 'HUMANOID' | 'FLYING_DRAGON' | 'QUADRUPED' | 'MULTI_LEGGED' | 'SERPENTINE' | 'COLOSSAL'
+  model: 'stone' | 'iron' | 'magma' | 'storm' | 'frost' | 'desert' | 'abyss' | 'god'
+  body:
+    | 'HUMANOID'
+    | 'FLYING_DRAGON'
+    | 'QUADRUPED'
+    | 'MULTI_LEGGED'
+    | 'SERPENTINE'
+    | 'COLOSSAL'
+    | 'AQUATIC_LEVIATHAN'
+    | 'COLOSSAL_TITAN'
+  traits?: ('MULTI_TENTACLE' | 'TRANSFORMING_TITAN' | 'GRAVITY_TITAN')[]
   height: number
   material: string
   hp: Record<string, number>
@@ -470,4 +479,137 @@ function beast(n: number): BossDefinition {
 export const storm = beast(0),
   frost = beast(1),
   desert = beast(2)
-export const registry = [stone, iron, magma, storm, frost, desert]
+const gone = (id: string) => (d: PartDamage) => d.get(id).detached
+function finalHunt(divine: boolean): BossDefinition {
+  const attacks = (divine ? lastPatterns.slice(20) : lastPatterns.slice(0, 20)).map((v) => v[0])
+  const seq = divine ? [0, 1, 1, 2, 2, 3, 4] : [0, 1, 2, 3, 4]
+  const names = divine
+    ? [
+        'DIVINE DESCENT',
+        'DIVINE ARMOR BREAK',
+        'GRAVITY INVERSION',
+        'LEGACY OF TITANS',
+        'CELESTIAL ASCENSION',
+        'FINAL GOD BATTLE',
+        'FALL OF GOD',
+      ]
+    : ['ABYSS AWAKENING', 'DEEP SEA HUNT', 'ABYSS CORE EXPOSED', 'LEVIATHAN RAGE', 'ABYSS SILENCE']
+  const goals = divine
+    ? [
+        '하체 중력 기관을 부수세요',
+        '복부 양쪽 장갑과 발생기를 공격하세요',
+        '남은 중력 발생기를 파괴하세요',
+        '계승 핵을 파괴하세요',
+        '가슴 장갑과 신성 심장을 파괴하세요',
+        '부유 장갑을 따라 왕관 → 봉인 → 최종 핵 파괴',
+        '안전 구역으로 탈출하세요',
+      ]
+    : [
+        '촉수에서 양쪽 심해 기관으로',
+        '공기 발판을 거쳐 남은 기관 파괴',
+        '복부 보호 장갑과 심연 핵 파괴',
+        '머리 보호 장갑과 최종 심해 핵 파괴',
+        '수면 기지로 탈출하세요',
+      ]
+  const enter: Phase['enter'][] = [
+    () => true,
+    ...(divine ? [gone('Node')] : []),
+    (d) => organs.some((id) => gone(id)(d)),
+    (d) => organs.every((id) => gone(id)(d)),
+    ...(divine ? [gone('Legacy')] : []),
+    gone('Primary'),
+    defeat,
+  ]
+  const id = divine ? 'god' : 'abyss'
+  return {
+    ...stone,
+    id,
+    model: id,
+    name: roster[divine ? 7 : 6].name,
+    body: divine ? 'COLOSSAL_TITAN' : 'AQUATIC_LEVIATHAN',
+    traits: divine ? ['TRANSFORMING_TITAN', 'GRAVITY_TITAN'] : ['MULTI_TENTACLE'],
+    height: divine ? 200 : 120,
+    stage: divine ? 'THE END OF WORLD' : 'ABYSSAL OCEAN',
+    material: divine ? 'DIVINE GOD CORE' : 'ABYSSAL HEART',
+    reward: divine ? [15000, 15, 120, 10000] : [7500, 8, 60, 4500],
+    unlock: divine ? '' : 'god',
+    attack: divine ? 1.7 : 1.55,
+    strain: divine ? 1.4 : 1.35,
+    efficiency: iron.efficiency,
+    intro: divine ? 18 : 12,
+    collapse: divine ? 24 : 12,
+    victory: divine ? 34 : 6,
+    goals: divine
+      ? ['Node', ...organs, 'Legacy', 'Chest', 'Primary', 'Head', 'Seal', 'Final']
+      : [...organs, 'Chest', 'Primary', 'Head', 'Final'],
+    labels: divine
+      ? ['중력 기관', '좌 발생기', '우 발생기', '계승 핵', '흉갑', '심장', '왕관', '봉인', '신성 핵']
+      : ['좌 기관', '우 기관', '복부', '심연 핵', '두갑', '심해 핵'],
+    hp: divine
+      ? {
+          Node: 1000,
+          Port: 1100,
+          Starboard: 1100,
+          Legacy: 1200,
+          Chest: 1800,
+          Primary: 2000,
+          Head: 1400,
+          Seal: 1500,
+          Final: 2500,
+        }
+      : { Port: 800, Starboard: 800, Chest: 1200, Primary: 1400, Head: 950, Final: 1600 },
+    briefing: divine
+      ? 'THE FINAL COLOSSUS · 중력 예고를 보고 발판이나 손잡이에 고정하세요. 변형 후 보라색 공중 경로를 찾으세요.'
+      : 'Ctrl 잠수 · Space 상승 · Shift 고속 수영 · 5 산소 캡슐. 부착 중 Ctrl은 저항입니다. 청록색 산소 공급처로 이동하세요.',
+    plan: divine
+      ? '하체 → 좌우 장갑과 중력 발생기 → 계승 핵 → 흉갑과 심장 → 공중 발판 → 왕관과 봉인 → 최종 핵'
+      : '수면 촉수에서 F → 휠 ↑ → E로 부착하고 W로 전진하세요. 좌우 심해 기관 → 복부 장갑과 심연 핵 → 머리와 최종 핵',
+    lessons: divine
+      ? [
+          '하체 W 등반',
+          '저중력 Space 도약',
+          '측면 중력에서 이동',
+          '역중력에서 상승',
+          '중력 전환 중 F 연결 유지',
+          '부유 장갑 W 이동',
+          '변형 중 부착 유지',
+          'D로 낙뢰 이탈',
+          '왕관으로 W 접근',
+          'F로 비상 발판에 연결',
+        ]
+      : [
+          'Ctrl 잠수',
+          'Space로 수면 도달',
+          '5로 산소 회복',
+          '수중 F 연결',
+          '촉수에서 W 이동',
+          '해류를 거슬러 A',
+          'D + Shift 소용돌이 탈출',
+          '침몰 후 수영',
+          '심연 핵 공격',
+        ],
+    phases: seq.map((k, i) => ({
+      ...stone.phases[k],
+      name: names[i],
+      goal: goals[i],
+      enter: enter[i],
+      attacks:
+        k === 4
+          ? []
+          : k === 3
+            ? attacks.slice(divine ? 20 : 15)
+            : divine
+              ? i === 0
+                ? [...attacks.slice(0, 4), attacks[18]]
+                : i === 3
+                  ? [attacks[3], ...attacks.slice(9, 20)]
+                  : attacks.slice(0, i < 3 ? 12 : 20)
+              : attacks.slice(0, i ? 15 : 9),
+      color: divine ? 0xffcd64 : 0x38ffde,
+      bpm: stone.phases[k].bpm + (divine ? 18 : -7),
+    })),
+  }
+}
+export const abyss = finalHunt(false),
+  god = finalHunt(true)
+export const registry = [stone, iron, magma, storm, frost, desert, abyss, god]

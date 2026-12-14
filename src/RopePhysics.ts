@@ -66,7 +66,8 @@ export class RopePhysics {
     const n = this.normal.subVectors(x, a.world).normalize()
     cmd.addScaledVector(n, -cmd.dot(n))
     v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(cmd, g.thrust * dt)
-    v.y -= this.gravity * dt
+    if (p.field) p.field.accelerate(v, dt)
+    else v.y -= this.gravity * dt
     v.clampLength(0, g.maxSpeed)
     const ground = config.player.height * 0.5
     // Only correct the outward radial component. The new anchor transform already includes its motion.

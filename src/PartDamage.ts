@@ -124,6 +124,12 @@ export class PartDamage {
     return !gates[id] || gates[id].every((k) => this.get(k).detached)
   }
   zone(h: Impact) {
+    if (
+      this.titan.creature?.ocean &&
+      h.part.name === 'Head' &&
+      h.local.distanceToSquared(this.get('Head').center) > 12
+    )
+      return this.get('Neck')
     if (this.titan.creature) return this.get(h.panel ?? this.titan.creature.layer(h.part.name))
     const l = h.local,
       id =

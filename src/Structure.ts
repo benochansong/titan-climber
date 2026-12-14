@@ -199,11 +199,12 @@ export class Zone {
     return !!this.plate || (!!this.customHP && /Armor|Chest|Head|Back/.test(this.id))
   }
   get joint() {
-    if (this.customHP) return /Leg|Tail|Wing|Pincer/.test(this.id)
+    if (this.customHP) return /Leg\d|Tail|Wing|Pincer|Joint|Arm-?1|Knee|Ankle/.test(this.id)
     return /Knee|Elbow|Wrist|Ankle|Neck|Joint|Patella/.test(this.type)
   }
   get core() {
-    if (this.customHP) return /Primary|Final|Port|Starboard|Stinger|Spine/.test(this.id)
+    if (this.customHP)
+      return /Primary|Final|Port|Starboard|Legacy|Node|Seal|Organ|Stinger|Spine/.test(this.id)
     return /Primary|Final|Secondary|Joint|Patella/.test(this.type)
   }
   constructor(

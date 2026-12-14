@@ -221,6 +221,13 @@
     inset 0 6vh #02070b,
     inset 0 -6vh #02070b;
 }
+#cinema:has(svg) {
+  padding-top: 40vh;
+  background: linear-gradient(0deg, #050917ee, #0b123151);
+}
+#cinema svg {
+  height: 18vh;
+}
 #cinema b {
   font: 400 min(8vh, 7vw) Anton;
   display: block;

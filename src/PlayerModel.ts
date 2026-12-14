@@ -73,6 +73,7 @@ export class PlayerModel {
       air = p.fsm.airborne || p.state === 'CLIMB_JUMP',
       run = p.state === 'RUNNING'
     const t = (this.time += dt * (run ? 15 : 10))
+    const swim = p.field?.wet && !p.climb.active && !p.hook.connected
     const walk = run || p.state === 'WALKING'
     const blend = 1 - Math.exp(-dt * 17)
     this.scarf.rotation.z = 0.17 * Math.sin(t * 0.6) + (walk ? 0.21 : 0)
@@ -91,6 +92,7 @@ export class PlayerModel {
           : p.climb.active
             ? -0.09
             : 0
+    if (swim) this.torso.rotation.x = -0.53 - 0.17 * Math.cos(t * 0.42)
     this.torso.rotation.z = s.oneHand
       ? 0.24 * Math.sin(t * 0.44)
       : s.balance < 36
@@ -125,6 +127,10 @@ export class PlayerModel {
         swing = arm ? 2.3 : 0.46 + s * 0.19
         bend = arm ? -0.37 : -0.6
       } else if (walk) bend = arm ? (run ? 1.1 : 0.45) : -0.11 - Math.max(0, -phase) * 0.86
+      if (swim) {
+        swing = arm ? 1.44 + Math.sin(t * 0.61 + i * Math.PI) : 0.46 * phase
+        bend = arm ? 0.6 : -0.47
+      }
       l.rotation.x += (swing - l.rotation.x) * blend
       l.rotation.z += ((arm ? s * (p.hook.connected ? 0.18 : air ? 1.16 : 0.15) : 0) - l.rotation.z) * blend
       const j = l.children[0]

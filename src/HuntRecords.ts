@@ -19,6 +19,8 @@ export const clock = (s: number) =>
   ':' +
   ((Math.round(s * 100) % 6000) / 100).toFixed(2).padStart(5, '0')
 export class Tally {
+  hooks = 0
+  retries = 0
   mastery = 0
   damage = 0
   weak = 0
@@ -67,7 +69,21 @@ export function evaluate(s: Stats, escaped: boolean) {
   return { score, components, rank: rank(score) }
 }
 type RecordEntry = { count: number; best: number; fastest: number; grade: string }
+export const bossRush = roster.map((b) => b.id)
+const blankCampaign = () => ({
+  date: '',
+  weapon: '',
+  escape: false,
+  time: 0,
+  score: 0,
+  weak: 0,
+  distance: 0,
+  hooks: 0,
+  falls: 0,
+  retries: 0,
+})
 type Save = {
+  campaign: ReturnType<typeof blankCampaign>
   version: number
   records: Record<string, RecordEntry>
   materials: Record<string, number>
@@ -89,6 +105,7 @@ export function validate(raw: unknown): Save {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Partial<Save>
   const save: Save = {
     version: 2,
+    campaign: blankCampaign(),
     materials: {},
     totals: {},
     records: {},
@@ -97,6 +114,15 @@ export function validate(raw: unknown): Save {
     first: [],
     paid: ids(data.paid),
     settings: {},
+  }
+  const c = data.campaign
+  if (c) {
+    for (const k of ['time', 'score', 'weak', 'distance', 'hooks', 'falls', 'retries'] as const)
+      save.campaign[k] = positive(c[k])
+    if (typeof c.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.date)) save.campaign.date = c.date
+    if (typeof c.weapon === 'string' && /^(RIFLE|PISTOL|BLADE|SPEAR|HAMMER|BOMB)$/.test(c.weapon))
+      save.campaign.weapon = c.weapon
+    save.campaign.escape = c.escape === true
   }
   for (const b of roster) {
     if (ids(data.unlocked).includes(b.id) && b.index && !save.unlocked.includes(b.id))
@@ -170,7 +196,7 @@ export class HuntRecords {
   clear() {
     this.write({ ...validate(null), settings: this.data.settings })
   }
-  grant(id: string, boss: BossDefinition, s: Stats, score: number) {
+  grant(id: string, boss: BossDefinition, s: Stats, score: number, weapon = '', escaped = false) {
     if (this.local) this.read()
     if (
       !id ||
@@ -196,7 +222,7 @@ export class HuntRecords {
       grade: rank(best).id,
       fastest: Math.min(prev?.fastest ?? Infinity, s.time),
     }
-    const unlocked = !next.unlocked.includes(boss.unlock)
+    const unlocked = !!boss.unlock && !next.unlocked.includes(boss.unlock)
     if (unlocked) next.unlocked.push(boss.unlock)
     if (first) next.first.push(boss.id)
     const reward = boss.reward.map((n, i) =>
@@ -214,9 +240,26 @@ export class HuntRecords {
       combo: Math.max(t?.combo ?? 0, s.combo),
       rescues: (t?.rescues ?? 0) + s.rescues,
     }
+    const campaign = next.campaign
+    campaign.time += s.time
+    campaign.score += s.combat
+    campaign.weak += s.weak
+    campaign.distance += s.distance
+    campaign.hooks += positive(s.hooks)
+    campaign.falls += s.falls
+    campaign.retries += positive(s.retries)
+    const bonus = boss.id === 'god' && first && !campaign.date
+    if (boss.id === 'god') {
+      campaign.weapon = weapon
+      campaign.escape = escaped
+      if (bonus) {
+        campaign.date = new Date().toISOString().slice(0, 10)
+        reward[0] += 10000
+      }
+    }
     next.wallet = next.wallet.map((n, i) => n + reward[i])
     next.paid.push(id)
     this.write(next)
-    return { reward, record, first, unlocked }
+    return { reward, record, first, unlocked, bonus }
   }
 }

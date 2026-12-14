@@ -17,6 +17,7 @@ export class Controls {
   y = 0
   run = false
   jump = false
+  rise = false
   grab = false
   dx = 0
   dy = 0
@@ -49,6 +50,7 @@ export class InputManager extends Controls {
       this.x = pressed('KeyD') - pressed('KeyA')
       this.y = pressed('KeyW') - pressed('KeyS')
       this.hold = this.held.has('ControlLeft') || this.held.has('ControlRight')
+      this.rise = this.held.has('Space')
       this.run = this.held.has('ShiftLeft') || this.held.has('ShiftRight')
     }
     window.addEventListener('keydown', (e) => {
@@ -125,7 +127,7 @@ export class InputManager extends Controls {
   reset() {
     this.held.clear()
     this.x = this.y = 0
-    this.run = this.hold = this.aim = this.attacking = false
+    this.rise = this.run = this.hold = this.aim = this.attacking = false
     this.consume()
   }
 }

@@ -69,7 +69,13 @@ export class GrappleSystem {
     return assists[this.p.survival.difficulty]
   }
   get rescue() {
-    return !this.anchor && this.p.height > 1.2 && this.p.velocity.y < -3 && !this.p.climb.active
+    return (
+      !this.p.field?.wet &&
+      !this.anchor &&
+      this.p.height > 1.2 &&
+      this.p.velocity.y < -3 &&
+      !this.p.climb.active
+    )
   }
   reset() {
     this.anchor = this.projectile = this.previous = this.canGrab = undefined
@@ -264,6 +270,7 @@ export class GrappleSystem {
           .set(i.x, 0.24, -(i.y || (!i.x ? 1 : 0)))
           .normalize()
           .applyAxisAngle(this.up, yaw)
+        if (p.field && !p.field.wet) this.boostDir.addScaledVector(p.field.gravity.up, 0.38).normalize()
         s.gearDelay = g.regenerationDelay
         s.events.emit('ON_AIR_BOOST')
         this.combo.award(5, this.previous?.id ?? 'air')
@@ -317,7 +324,8 @@ export class GrappleSystem {
       v = p.velocity
     const input = this.temp.set(i.x, 0, -i.y).normalize().applyAxisAngle(this.up, yaw)
     v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(input, g.thrust * 0.66 * dt)
-    v.y -= this.rope.gravity * dt
+    if (p.field) p.field.accelerate(v, dt)
+    else v.y -= this.rope.gravity * dt
     v.clampLength(0, g.maxSpeed)
     if (v.y < 0) s.falling(dt, -v.y)
     const impact = p.collision.sweep(p.position, v, dt)
@@ -380,9 +388,17 @@ export class GrappleSystem {
     if (this.firing) this.fly(dt)
     if (this.connected && this.p.survival.gearDelay < 0.25) this.p.survival.gearDelay = 0.25
     this.boostStep(dt, i, yaw)
+    if (!this.anchor && p.field && (p.field.wet || !this.boost)) {
+      this.released = false
+      return false
+    }
     if (!this.anchor && !this.released) return false
     this.canGrab = this.nearby()
-    if (this.canGrab && this.grabBuffer > 0) {
+    if (
+      this.canGrab &&
+      this.grabBuffer > 0 &&
+      (!p.field || this.canGrab !== this.previous || !this.anchor || this.canGrab === this.anchor)
+    ) {
       this.catch(this.canGrab)
       return true
     }

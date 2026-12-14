@@ -68,6 +68,7 @@ export class GameEngine {
       if (this.hunt.active && this.hunt.fighting && k === 'Digit5') {
         this.field?.use()
         this.beast?.hazards.heat()
+        if (this.beast?.ocean) this.beast.end?.field.capsule()
       }
       if (this.hunt.active) {
         if (k === 'F3' && this.debug) this.hunt.tainted = true
@@ -270,6 +271,7 @@ export class GameEngine {
       else this.ai.reset()
       if (this.beast) {
         this.beast.spawn()
+        this.player.model.root.position.copy(this.player.position)
         this.terrain.root.visible = false
         this.view.reset(this.player)
       }
@@ -355,6 +357,7 @@ export class GameEngine {
       if (this.beast && this.player.hook.connected && this.input.reaching) this.input.grab = true
       const landing = this.beast?.hazards.impact
       this.beast?.step(this.step, this.input)
+      if (this.beast?.ocean && this.player.field && this.player.field.oxygen < 25) this.sound.alarm()
       if (landing) {
         this.world.burst(this.ai.position)
         this.view.shake = 0.3
@@ -376,7 +379,7 @@ export class GameEngine {
           this.hunt.tally.mastery = f.avoided * 0.4 + (f.cooled > 2 ? 0.5 : 0) + (f.exposed < 3 ? 0.7 : 0)
         }
         this.hunt.resolve(this.step)
-        if (this.hunt.phase === 5) this.field?.stop()
+        if (this.hunt.phase === this.hunt.boss.phases.length) this.field?.stop()
         if (this.mission.lesson) this.mission.check()
         if (this.hunt.state === 'GAME_OVER') {
           this.mission.finish()

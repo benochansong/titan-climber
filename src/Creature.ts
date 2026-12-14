@@ -3,12 +3,13 @@ import type { BossEncounterSystem } from './BossEncounter'
 import type { AttackId } from './TitanAIConfig'
 import type { Controls } from './InputManager'
 import { CreatureRig } from './CreatureRig'
-import { beastPatterns } from './BossPatterns'
+import { FinalEncounter } from './FinalEncounter'
+import { lastPatterns, beastPatterns } from './BossPatterns'
 import { organs } from './BossConfig'
 import { CreatureHazards } from './CreatureHazards'
 import { CreatureArena } from './CreatureArena'
-const attacks = new Map<string, (typeof beastPatterns)[number][7]>(
-  beastPatterns.map((row) => [row[0], row[7]]),
+const attacks = new Map<string, (typeof beastPatterns)[number][7] | 'ocean' | 'divine'>(
+  [...beastPatterns, ...lastPatterns].map((row) => [row[0], row[7]]),
 )
 const { smoothstep, clamp } = T.MathUtils
 
@@ -17,6 +18,7 @@ export class Creature extends CreatureRig {
   readonly ai
   readonly p
   readonly hazards
+  end?: FinalEncounter
   arena?: CreatureArena
   speed = 0
   altitude = 0
@@ -27,6 +29,7 @@ export class Creature extends CreatureRig {
   private turn = 0
   private sink = 0
   private choice = 0
+  private inheritance = 0
   private evacuate = 0
   private initialRadius
 
@@ -45,19 +48,22 @@ export class Creature extends CreatureRig {
     this.ai = h.c.ai
     this.p = h.c.p
     this.initialRadius = this.d.collision.radius
-    this.d.collision.radius = this.dragon ? 200 : this.ice ? 160 : 210
+    this.d.collision.radius = this.ocean ? 250 : this.divine ? 400 : this.dragon ? 200 : this.ice ? 160 : 210
     this.hazards = new CreatureHazards(this)
     this.altitude = this.dragon ? 25 : this.base
+    if (this.ocean || this.divine) this.end = new FinalEncounter(this)
     if (scene) this.arena = new CreatureArena(this, scene)
   }
   spawn() {
     this.p.position.set(this.dragon ? 4 : 0, 0.9, this.dragon ? 39 : this.ice ? 34 : 32)
+    this.end?.spawn()
     for (const o of this.ai.terrain.objects) {
       o.group.visible = false
       o.mesh.layers.disable(0)
     }
   }
   entry() {
+    if (this.end) return this.end.entry()
     return this.t.anchors.find((a) =>
       this.dragon
         ? a.owner === 'TailArmor'
@@ -96,6 +102,7 @@ export class Creature extends CreatureRig {
   }
   open(id: string): boolean {
     if (!this.d.zones.has(id)) return false
+    if (this.end) return this.end.open(id)
     if (id === 'Chest') return this.lost === 2 && (!this.dragon || this.landed)
     if (id === 'Primary') return this.open('Chest') && this.dead('Chest')
     if (id === 'Head') return this.dead('Primary')
@@ -106,6 +113,7 @@ export class Creature extends CreatureRig {
   }
   layer(id: string) {
     if (!this.dead(id)) return id
+    if (this.end) return this.end.layer(id)
     return (
       (
         {
@@ -135,6 +143,7 @@ export class Creature extends CreatureRig {
         if (p.hook.anchor?.owner.startsWith(id)) p.hook.release(false, true)
       }
     }
+    if (this.end) return this.end.broken(id)
     if (id === 'Back')
       for (const a of this.t.anchors)
         if (a.owner === 'Back') {
@@ -169,6 +178,7 @@ export class Creature extends CreatureRig {
   allowed(id: AttackId) {
     const shape = attacks.get(id)
     if (!shape || !this.h.boss.phases.some((p) => p.attacks.includes(id))) return false
+    if (this.end) return this.end.allowed(id)
     if (this.dragon) {
       if (['wing', 'wingShake', 'gust', 'vortex', 'dive'].includes(shape) || id === 'AERIAL_ROLL')
         return !this.lost || (this.lost === 1 && !['vortex', 'dive', 'roll'].includes(shape))
@@ -192,7 +202,27 @@ export class Creature extends CreatureRig {
   choose() {
     const ai = this.ai,
       att = this.h.config?.attacks
-    if (!att?.length || this.p.position.distanceToSquared(this.body.motion.position) > 115 ** 2) return
+    if (
+      !att?.length ||
+      this.p.position.distanceToSquared(this.body.motion.position) > (this.divine ? 245 : 115) ** 2
+    )
+      return
+    if (this.divine && this.h.phase === 4) {
+      const legacy = [
+        'DIVINE_SHAKE',
+        'MAGNETIC_OVERLOAD',
+        'INFERNO_FIELD',
+        'CELESTIAL_LIGHTNING',
+        'ETERNAL_FROST',
+        'ARMOR_STORM',
+        'ABYSS_VORTEX',
+      ] as const
+      const power = legacy[this.inheritance % 7]
+      if (ai.force(power)) {
+        this.inheritance++
+        return
+      }
+    }
     const a = this.p.climb.current
     let best = -Infinity,
       id: AttackId | undefined
@@ -220,6 +250,7 @@ export class Creature extends CreatureRig {
     if (id && ai.force(id)) this.choice++
   }
   pose(dt: number) {
+    if (this.end) return this.end.pose(dt)
     const { ai, t, body, dragon, ice, mech } = this,
       x = ai.action,
       f = this.shape,
@@ -391,9 +422,11 @@ export class Creature extends CreatureRig {
     }
   }
   step(dt: number, i: Controls) {
-    this.hazards.step(dt, i)
+    if (this.end) this.end.step(dt, i)
+    else this.hazards.step(dt, i)
   }
   dispose() {
+    this.end?.dispose()
     this.arena?.dispose()
     this.d.collision.radius = this.initialRadius
     this.p.survival.environmentSpeed = 1

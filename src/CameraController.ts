@@ -54,7 +54,7 @@ export class CameraController {
     const climbing = p.climb.active
     this.manual = input.dx || input.dy ? 1.45 : Math.max(0, this.manual - dt)
     const n = p.climb.normal
-    if (climbing && !this.manual && !input.aim && !h.firing) {
+    if (climbing && p.field?.b.h.state !== 'ESCAPE_SEQUENCE' && !this.manual && !input.aim && !h.firing) {
       const angle = Math.atan2(n.x, n.z) - this.yaw
       this.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 5))
       this.pitch +=
@@ -120,6 +120,7 @@ export class CameraController {
     const clear = p.collision.distance(p.position, eye)
     if (clear < eye.distanceTo(p.position)) eye.sub(p.position).setLength(clear).add(p.position)
     this.camera.lookAt(this.aim)
+    if (p.field && !this.reduced) this.camera.rotateZ(p.field.gravity.roll)
     this.camera.fov +=
       ((input.aim ? 44 : 62 + (this.reduced ? 0 : this.threat * this.dynamic)) +
         (this.reduced || input.aim

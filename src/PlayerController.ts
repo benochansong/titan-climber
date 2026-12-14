@@ -15,6 +15,7 @@ const c = config.player,
   up = new Vector3(0, 1, 0),
   base = c.height / 2
 export class PlayerController {
+  field?: import('./MotionField').MotionField
   position = new Vector3()
   velocity = new Vector3()
   model = new PlayerModel()
@@ -177,6 +178,8 @@ export class PlayerController {
         climb.detach()
         fsm.enter('DETACHING')
       }
+    } else if (this.field) {
+      this.field.move(this, input, dt, yaw, this.rotation)
     } else {
       const dir = this.direction.set(input.x, 0, -input.y).normalize().applyAxisAngle(up, yaw)
       const stunned =

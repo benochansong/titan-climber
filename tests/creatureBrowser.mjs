@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { finale } from './finalBrowser.mjs'
 import { creaturePilot } from './creaturePilot.mjs'
 function exercise(g) {
   const { hunt: h, player: p, input: i, beast: b, mission: m } = g,
@@ -140,7 +141,7 @@ export async function creatures(page, shot) {
   const snapshots = []
   for (const boss of bosses)
     for (let n = 1; n <= 7; n++) {
-      await page.locator('#campaign summary').click()
+      await page.locator('#campaign summary').first().click()
       await click('practice-' + boss + '-' + n)
       await page.evaluate(() => game.advance(0.48))
       assert.ok(await page.evaluate(() => game.hunt.tainted && !game.ai.automatic && game.hunt.fighting))
@@ -229,5 +230,6 @@ export async function creatures(page, shot) {
   assert.ok(save.unlocked.includes('abyss'))
   assert.deepEqual(save.materials, { guardian: 1, iron: 1, magma: 1, storm: 1, frost: 1, desert: 1 })
   await page.click('#hunt')
-  assert.ok(await page.locator('.cards button').nth(6).isDisabled())
+  assert.ok(await page.locator('.cards button').nth(6).isEnabled())
+  await finale(page, shot)
 }

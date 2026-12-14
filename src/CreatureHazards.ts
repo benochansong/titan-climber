@@ -62,6 +62,7 @@ export class CreatureHazards {
     return 'DISCHARGING'
   }
   get summary() {
+    if (this.b.end) return this.b.end.summary
     const b = this.b
     const names = b.dragon
       ? ['비행 등반', '공중 갈고리', '강풍 생존 초', '번개 회피', '비행 기관', '착륙 생존']
@@ -243,7 +244,7 @@ export class CreatureHazards {
       this.warning = this.weather >= 2 ? 'SANDSTORM ACTIVE' : cycle > 13 && cycle < 15 ? 'SANDSTORM 예고' : ''
     }
   }
-  private hit(i: Controls) {
+  hit(i: Controls) {
     const b = this.b,
       x = b.ai.action,
       p = b.p,
@@ -254,7 +255,7 @@ export class CreatureHazards {
     const reduction = i.hold && p.climb.active ? 0.25 : p.climb.resting ? 0.62 : 1
     const amount = electric
       ? 20 * (1 - b.lost * 0.18)
-      : x.a.damage * Math.min(1.64, b.h.boss.attack * s.rules.damage * b.h.pressure.damage)
+      : x.a.damage * Math.min(b.divine ? 1.75 : 1.64, b.h.boss.attack * s.rules.damage * b.h.pressure.damage)
     s.damage(amount * reduction * b.ai.strength, 'TITAN_ATTACK_DAMAGE')
     if (b.ice && !this.warm) this.frost = Math.min(100, this.frost + 16)
     if (p.climb.active) {
@@ -527,6 +528,7 @@ export class CreatureHazards {
     )
   }
   get hud() {
+    if (this.b.end) return this.b.end.hud
     const b = this.b,
       p = b.p,
       a = p.climb.current
