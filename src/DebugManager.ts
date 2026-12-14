@@ -5,6 +5,10 @@ import { difficulties, type Difficulty } from './SurvivalConfig'
 import { el } from './HUDManager'
 import type { Controls } from './InputManager'
 export class DebugManager {
+  infiniteEnergy = false
+  private trail = Array.from({ length: 70 }, () => new T.Vector3())
+  private history = 0
+  private disabled = new Set<import('./ClimbAnchor').ClimbAnchor>()
   infinite = false
   speed = 1
   private index = 0
@@ -56,6 +60,10 @@ export class DebugManager {
       GRIP: (v: number) => s.adjustGrip(v - s.grip.value),
       ENERGY: (v: number) => (s.energy = v),
       BALANCE: (v: number) => (s.balance = v),
+      RANGE: (v: number) => (p.hook.aim.range = Math.max(4, v)),
+      ROPE: (v: number) => (p.hook.rope.goal = 2.5 + v * 0.425),
+      LIMIT: (v: number) => (p.hook.rope.forceScale = 0.05 + v * 0.02),
+      GRAVITY: (v: number) => (p.hook.rope.gravity = 0.44 * v),
       FATIGUE: (v: number) => (s.fatigue = v),
     })) {
       const range = document.createElement('input'),
@@ -75,6 +83,24 @@ export class DebugManager {
     mode.value = s.difficulty
     panel.append(mode)
     for (let i = 0; i < 4; i++) btn('패턴 ' + 'ABCD'[i], () => s.wave.trigger(i))
+    btn('에너지 ∞', () => (this.infiniteEnergy = !this.infiniteEnergy))
+    btn('로프 파손', () => p.hook.release(false, true))
+    btn('지점 중단', () => {
+      const a = p.hook.anchor ?? p.hook.aim.selected
+      if (a) {
+        a.connectable = false
+        this.disabled.add(a)
+      }
+    })
+    btn('고공 추락', () => {
+      p.hook.reset()
+      p.climb.detach()
+      s.release()
+      p.position.set(2, 24, 11)
+      p.velocity.set(0, -6, 0)
+      p.fsm.enter('FALLING')
+      this.view.reset(p)
+    })
     btn('피해 20', () => s.damage(20, 'IMPACT_DAMAGE'))
     btn('미끄러짐', () => s.setRisk('SLIPPING'))
     btn('한 손', () => s.setRisk('ONE_HAND_HANG'))
@@ -93,6 +119,7 @@ export class DebugManager {
     btn('카메라 검사', () => (this.view.yaw += Math.PI * 0.5))
   }
   private goto(idx: number) {
+    this.p.hook.reset()
     const c = this.p.climb
     this.index = (idx + c.anchors.length) % c.anchors.length
     this.anchor.selectedIndex = this.index
@@ -105,6 +132,13 @@ export class DebugManager {
     this.panel.hidden = el('debug').hidden = true
     this.group.visible = this.infinite = this.p.health.invincible = false
     this.speed = 1
+    this.infiniteEnergy = false
+    this.history = 0
+    for (const a of this.disabled) a.connectable = true
+    this.disabled.clear()
+    this.p.hook.aim.range = 40
+    this.p.hook.rope.forceScale = 1
+    this.p.hook.rope.gravity = 22
   }
   key(code: string) {
     if (this.visible) {
@@ -138,6 +172,17 @@ export class DebugManager {
       point(a, color)
       point(b, color)
     }
+    const h = p.hook
+    line(h.aim.origin, this.temp.copy(h.aim.origin).addScaledVector(h.aim.direction, h.aim.range), 0xff55ff)
+    line(p.position, this.temp.copy(p.position).addScaledVector(p.velocity, 0.28), 0x33ffff)
+    line(p.position, this.temp.copy(p.position).setY(p.position.y - h.rope.gravity * 0.17), 0xff4422)
+    if (h.anchor)
+      line(h.anchor.world, this.temp.copy(h.anchor.world).addScaledVector(h.anchor.velocity, 0.45), 0x66ff55)
+    if (h.connected || h.firing) line(p.position, h.head, 0x00ffff)
+    if (h.aim.selected) line(p.position, h.aim.selected.world, 0x44ffaa)
+    this.trail[this.history++ % 70].copy(p.position)
+    for (let j = 1; j < Math.min(70, this.history); j++)
+      line(this.trail[(this.history - j) % 70], this.trail[(this.history - j - 1) % 70], 0xffaa00)
     for (const l of c.limbs.contacts) {
       line(l.point, l.goal, 0xffffff)
       line(l.point, this.temp.copy(l.point).setY(l.point.y + 0.15), l.planted ? 0x22ff33 : 0xff2244)
@@ -157,6 +202,19 @@ export class DebugManager {
     this.colors.needsUpdate = this.buffer.needsUpdate = true
     for (const obj of this.group.children) if (obj instanceof T.BoxHelper) obj.update()
     el('debug').textContent = [
+      h.equipment + ' / ' + (h.anchor?.id ?? h.aim.status),
+      'Rope ' +
+        h.rope.length.toFixed(2) +
+        ' / ' +
+        (h.anchor?.world.distanceTo(p.position).toFixed(2) ?? '-') +
+        'm',
+      'Load ' +
+        h.rope.load.toFixed(2) +
+        ' | ' +
+        p.velocity.length().toFixed(1) +
+        'm/s | ' +
+        p.energy.toFixed(1) +
+        ' E',
       p.state + ' / ' + s.risk,
       c.current?.id + ' → ' + c.target?.id,
       c.current?.part.name,

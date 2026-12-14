@@ -1,4 +1,9 @@
 export class Controls {
+  fire = false
+  boost = false
+  aim = false
+  wheel = 0
+  retry = false
   hold = false
   item = -1
   use = false
@@ -10,6 +15,8 @@ export class Controls {
   dx = 0
   dy = 0
   consume() {
+    this.fire = this.boost = this.retry = false
+    this.wheel = 0
     this.item = -1
     this.use = false
     this.grab = this.jump = false
@@ -38,6 +45,9 @@ export class InputManager extends Controls {
       if (e.ctrlKey || e.code === 'F3') e.preventDefault()
       if (e.repeat) return
       if (/^Digit[1-4]$/.test(e.code)) this.item = Number(e.code.at(-1)) - 1
+      if (e.code === 'KeyF') this.fire = true
+      if (e.code === 'KeyQ') this.retry = true
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.boost = true
       if (e.code === 'KeyR') this.use = true
       if (e.code === 'Escape') {
         pause()
@@ -56,8 +66,24 @@ export class InputManager extends Controls {
       this.held.delete(e.code)
       read()
     })
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+    document.addEventListener('mousedown', (e) => {
+      if (active() && e.button === 2) this.aim = true
+    })
+    document.addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.aim = false
+    })
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!active()) return
+        e.preventDefault()
+        this.wheel += Math.sign(e.deltaY) * Math.min(3, Math.max(0.25, Math.abs(e.deltaY) / 100))
+      },
+      { passive: false },
+    )
     document.addEventListener('mousemove', (e) => {
-      if (active() && (document.pointerLockElement === canvas || e.buttons === 1)) {
+      if (active() && (document.pointerLockElement === canvas || e.buttons !== 0)) {
         this.dx += e.movementX
         this.dy += e.movementY
       }
@@ -80,7 +106,7 @@ export class InputManager extends Controls {
   reset() {
     this.held.clear()
     this.x = this.y = 0
-    this.run = this.hold = false
+    this.run = this.hold = this.aim = false
     this.consume()
   }
 }

@@ -4,6 +4,7 @@ export class Soundscape {
   private ctx?: AudioContext
   private master?: GainNode
   private noise?: AudioBuffer
+  private motor = 0
   private pulse = 0
   private breath = 0
   private wind?: GainNode
@@ -63,6 +64,25 @@ export class Soundscape {
   }
   event = (e: SurvivalEvent) => {
     switch (e) {
+      case 'ON_GRAPPLE_FIRE':
+        this.sound(1750, 0.22, 0.51, true)
+        this.sound(350, 0.17, 0.3)
+        break
+      case 'ON_GRAPPLE_HIT':
+        this.sound(990, 0.21, 0.24)
+        this.sound(120, 0.34, 0.47)
+        break
+      case 'ROPE_TAUT':
+      case 'ON_ROPE_BREAK':
+        this.sound(265, 0.3, 0.4, true)
+        break
+      case 'ON_RESCUE_SUCCESS':
+        this.sound(600, 0.39, 0.37)
+        this.sound(1050, 0.44, 0.29, false, 0.1)
+        break
+      case 'ON_AIR_BOOST':
+        this.sound(1400, 0.59, 0.85, true)
+        break
       case 'ROAR':
         this.sound(96, 1.45, 0.55)
         this.sound(320, 1.58, 1, true)
@@ -84,13 +104,19 @@ export class Soundscape {
     this.master.gain.value = this.enabled ? 0.22 : 0
     const s = p.survival
     this.wind!.gain.setTargetAtTime(
-      p.height * 0.002 + Math.max(0, -p.velocity.y) * 0.016,
+      p.height * 0.002 + p.velocity.length() * 0.009 + Math.max(0, -p.velocity.y) * 0.016,
       this.ctx.currentTime,
       0.12,
     )
+    this.motor -= dt
+    if (p.hook.connected && this.motor < 0) {
+      if (Math.abs(p.hook.rope.rate) > 1) this.sound(240, 0.148, 0.131)
+      if (p.hook.rope.load > 0.46) this.sound(128, 0.15, 0.2)
+      this.motor = 0.097
+    }
     this.pulse -= dt
     this.breath -= dt
-    if (this.pulse <= 0 && (p.grip.low || s.crisis)) {
+    if (this.pulse <= 0 && (p.grip.low || s.crisis || p.hook.rescue)) {
       this.sound(78, 0.22, 0.61)
       this.sound(71, 0.2, 0.44, false, 0.18)
       this.pulse = s.crisis ? 0.53 : 0.83

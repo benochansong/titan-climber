@@ -118,9 +118,12 @@ export class PlayerModel {
       if (p.climb.active && !p.climb.resting && !released) {
         swing = (arm ? 2.55 : 0.72) + (moving ? phase * 0.54 : s * 0.18)
         bend = arm ? -0.68 : -1.24
+      } else if (p.hook.connected) {
+        swing = arm ? 2.3 : 0.46 + s * 0.19
+        bend = arm ? -0.37 : -0.6
       } else if (walk) bend = arm ? (run ? 1.1 : 0.45) : -0.11 - Math.max(0, -phase) * 0.86
       l.rotation.x += (swing - l.rotation.x) * blend
-      l.rotation.z += ((arm ? s * (air ? 1.16 : 0.15) : 0) - l.rotation.z) * blend
+      l.rotation.z += ((arm ? s * (p.hook.connected ? 0.18 : air ? 1.16 : 0.15) : 0) - l.rotation.z) * blend
       const j = l.children[0]
       j.rotation.x += (bend - j.rotation.x) * blend
     }

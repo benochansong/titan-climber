@@ -1,3 +1,4 @@
+import { grapple } from './GrappleConfig'
 import { Group, Vector3 } from 'three'
 import type { TitanBodyPart } from './TitanBodyPart'
 import { config } from './GameConfig'
@@ -25,6 +26,11 @@ export class ClimbAnchor {
   readonly previous = new Vector3()
   readonly holds: Vector3[]
   active = true
+  connectable = true
+  emergency = true
+  get maxTension() {
+    return grapple.maxForce * (0.67 + 0.33 * this.profile.stability)
+  }
   canJump = true
   maxDistance: number = config.climb.stepLimit
   get rest() {

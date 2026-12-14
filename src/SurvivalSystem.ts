@@ -24,6 +24,7 @@ export class SurvivalSystem {
   difficulty: Difficulty = 'NORMAL'
   balance: number = s.balance
   fatigue = 0
+  gearDelay = 0
   energy: number = config.player.energy
   risk: Risk = 'STABLE'
   elapsed = 0
@@ -170,7 +171,8 @@ export class SurvivalSystem {
         (selected === 1 && this.oneHand) ||
         (!c.target && (c.resting || (c.limbs.count >= 3 && this.balance > 32))))
     this.bag.tick(dt, i.item, i.use, allowed, (n) => this.applyItem(n))
-    if (!air && (!c.active || this.resting)) {
+    this.gearDelay = Math.max(0, this.gearDelay - dt)
+    if (!this.gearDelay && !air && (!c.active || this.resting)) {
       this.energy = Math.min(config.player.energy, this.energy + s.energyRegen * dt)
     }
     if (!c.active) {

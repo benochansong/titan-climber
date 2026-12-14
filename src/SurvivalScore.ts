@@ -1,4 +1,5 @@
 export class SurvivalScore {
+  air = 0
   seconds = 0
   peak = 0
   distance = 0
@@ -16,6 +17,7 @@ export class SurvivalScore {
   get grade() {
     const score =
       this.peak * 2.6 +
+      Math.min(22, this.air / 70) +
       this.perfect * 6 +
       this.saves * 4 +
       this.holds * 2 -
@@ -38,7 +40,9 @@ export class SurvivalScore {
       '　저항 ' +
       this.holds +
       '회　평가 ' +
-      this.grade
+      this.grade +
+      '\n공중 점수 ' +
+      this.air
     )
   }
 }

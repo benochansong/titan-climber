@@ -94,6 +94,7 @@ export class Sculpt {
       arr.length = 0
       return mesh
     }
+    if (!this.solid.length && this.bright.length) return merge(this.bright, light)
     if (this.bright.length) merge(this.bright, light)
     return merge(this.solid, material)
   }

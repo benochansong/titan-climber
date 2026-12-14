@@ -1,3 +1,7 @@
+import { RopeRenderer } from './RopeRenderer'
+import { GrappleHUD } from './GrappleHUD'
+import { GrappleTraining } from './GrappleTraining'
+import { grapple } from './GrappleConfig'
 import { config } from './GameConfig'
 import { Soundscape } from './Soundscape'
 import type { Difficulty } from './SurvivalConfig'
@@ -22,6 +26,9 @@ export class GameEngine {
   )
   view = new CameraController()
   hud = new HUDManager()
+  rope = new RopeRenderer(this.world.scene, this.player)
+  hookHUD = new GrappleHUD()
+  drills = new GrappleTraining()
   sound = new Soundscape()
   mode: Mode = 'title'
   canvas = el('world') as HTMLCanvasElement
@@ -31,6 +38,10 @@ export class GameEngine {
     () => this.mode === 'play',
     () => this.change('pause'),
     (k) => {
+      if (this.drills.active && (k === 'KeyQ' || (k === 'Enter' && this.drills.passed))) {
+        if (k === 'Enter') (el('training') as HTMLSelectElement).selectedIndex = (this.drills.lesson % 8) + 1
+        this.change('play', true)
+      }
       this.debug?.key(k)
       if (k === 'F3' && this.debug && !this.debug.visible) this.input.lock(this.canvas)
     },
@@ -45,6 +56,9 @@ export class GameEngine {
   constructor() {
     this.player.survival.events.subscribe(this.sound.event)
     this.player.survival.events.subscribe((e) => {
+      this.drills.event(e, this.player)
+      if (e === 'ON_GRAPPLE_HIT') this.world.burst(this.player.hook.head, false)
+      if (e === 'ON_GRAPPLE_FIRE' || e === 'ROPE_TAUT' || e === 'ON_GRAPPLE_ATTACH') this.view.shake = 0.115
       if (e === 'ON_SLIP' || e === 'HIT') this.world.burst(this.player.position, false)
       if (e === 'ROAR' || e === 'HIT') this.view.shake = 0.13
     })
@@ -80,6 +94,8 @@ export class GameEngine {
     this.input.reset()
     this.accumulator = 0
     if (mode === 'title') {
+      this.player.hook.reset()
+      this.rope.update(0)
       this.titan.reset()
       this.titan.showcase(true)
       this.player.model.root.visible = false
@@ -95,10 +111,15 @@ export class GameEngine {
       this.player.reset()
       this.player.model.root.visible = true
       this.view.reset(this.player)
+      this.drills.start((el('training') as HTMLSelectElement).selectedIndex, this.player, this.view)
+      this.rope.update(0)
     }
     this.view.reduced = (el('reduce') as HTMLInputElement).checked
+    this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
+    this.view.dynamic = Number((el('dynamic') as HTMLInputElement).value)
     this.sound.enabled = (el('audio') as HTMLInputElement).checked
     if (mode === 'play') {
+      if (this.drills.active) el('lesson').textContent = this.drills.label
       this.sound.play()
       this.input.lock(this.canvas)
     } else {
@@ -117,13 +138,17 @@ export class GameEngine {
     while (this.accumulator + 1e-9 >= this.step) {
       this.accumulator -= this.step
       this.titan.update(this.step * (this.debug?.speed ?? 1), this.footstep)
+      if (this.debug?.infiniteEnergy) this.player.survival.energy = config.player.energy
       if (this.debug?.infinite) this.player.grip.value = 100
+      this.drills.step(this.player, this.input.jump)
       this.player.update(this.step, this.input, this.view.yaw)
       this.view.update(this.step, this.player, this.input)
       this.input.consume()
       this.world.update(this.step)
       if (this.player.state === 'DEAD') {
-        this.change('dead')
+        this.rope.update(0)
+        if (this.drills.active) this.change('play', true)
+        else this.change('dead')
         break
       }
     }
@@ -137,9 +162,13 @@ export class GameEngine {
       this.titan.update(dt * 0.24)
       this.view.intro()
     } else if (this.mode === 'play') {
-      this.advance(dt)
+      const delta = dt * (this.player.hook.slow > 0 ? grapple.slow : 1)
+      this.advance(delta)
+      this.rope.update(delta)
       if (this.mode === 'play') {
         this.hud.update(this.player)
+        this.hookHUD.update(this.player, this.view)
+        el('lesson').textContent = this.drills.label
         this.sound.tick(dt, this.player)
       }
       this.debug?.update(ms)

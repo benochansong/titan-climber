@@ -215,6 +215,11 @@ export class TitanController {
     this.update(0)
   }
   update(dt: number, onStep?: (p: T.Vector3) => void) {
+    for (const part of this.parts) {
+      const data = part.surface.userData
+      data.previousWorld ??= new T.Matrix4()
+      data.previousWorld.copy(part.surface.matrixWorld)
+    }
     const wave = this.wave
     if (!this.preview) wave.tick(dt)
     const pulse = this.preview ? 0 : wave.pulse

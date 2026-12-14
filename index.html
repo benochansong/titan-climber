@@ -38,10 +38,21 @@
           <option value="VETERAN">숙련자 · VETERAN</option>
           <option value="NIGHTMARE">극한 · NIGHTMARE</option>
         </select>
+        <select id="training" aria-label="게임 모드">
+          <option>자유 등반</option>
+          <option>훈련 01 · 기본 발사</option>
+          <option>훈련 02 · 로프 회수</option>
+          <option>훈련 03 · 공중 스윙</option>
+          <option>훈련 04 · 관성 도약</option>
+          <option>훈련 05 · 재부착</option>
+          <option>훈련 06 · 긴급 구조</option>
+          <option>훈련 07 · 연속 갈고리</option>
+          <option>훈련 08 · 복합 액션</option>
+        </select>
         <button id="home" hidden>메인 메뉴</button>
         <button id="again" hidden>처음부터 다시 시작</button>
       </section>
-      <footer><span>PHASE 03</span><b></b>PROTOTYPE</footer>
+      <footer><span>PHASE 04</span><b></b>PROTOTYPE</footer>
       <aside>
         <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
       </aside>
@@ -53,6 +64,8 @@
       <label>화면 진동 <input id="shake" type="range" min="0" max="1" step=".1" value=".6" /></label>
       <label>등반 보조 <input type="checkbox" id="assist" checked /></label
       ><label>동작 효과 줄이기 <input type="checkbox" id="reduce" /></label>
+      <label>추락 슬로 모션<input id="slow" type="checkbox" checked /></label>
+      <label>동적 시야각<input id="dynamic" type="range" min="0" max="1" step=".1" value="1" /></label>
       <label>효과음 <input type="checkbox" id="audio" checked /></label>
       <button id="close">돌아가기</button>
     </dialog>
@@ -65,11 +78,16 @@
         <small>ALTITUDE</small><strong id="height"></strong><small id="best"></small><em id="state"></em>
         <section id="route"></section>
       </div>
+      <div id="reticle"></div>
+      <div id="lock" hidden></div>
+      <div id="grappler"></div>
+      <div id="air"></div>
+      <div id="lesson"></div>
       <div id="hint"></div>
       <div id="warning">LOW GRIP</div>
       <div id="item"></div>
       <div id="quick">
-        WASD 이동　 SHIFT 가속　 SPACE 점프 / 이탈　 E 붙잡기　 CTRL 저항　 1–4 장비　 ESC 메뉴
+        WASD 이동　 F 갈고리　 우클릭 조준　 휠 로프　 SPACE 도약　 SHIFT 가속　 E 붙잡기　 ESC 메뉴
       </div>
     </div>
     <pre id="debug" hidden></pre>

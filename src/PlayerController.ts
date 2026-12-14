@@ -1,3 +1,4 @@
+import { GrappleSystem } from './GrappleSystem'
 import { Quaternion, Vector3 } from 'three'
 import { ClimbingSystem } from './ClimbingSystem'
 import { CollisionSystem } from './CollisionSystem'
@@ -19,6 +20,7 @@ export class PlayerController {
   model = new PlayerModel()
   fsm = new PlayerStateMachine()
   survival: SurvivalSystem
+  readonly hook = new GrappleSystem(this)
   get grip() {
     return this.survival.grip
   }
@@ -31,6 +33,13 @@ export class PlayerController {
   get grapple() {
     const nearest = this.climb.nearest(this.position, Infinity)
     return {
+      connected: this.hook.connected,
+      part: this.hook.anchor?.part.name,
+      ropeLength: this.hook.connected ? this.hook.rope.length : 0,
+      tension: this.hook.connected ? this.hook.rope.load : 0,
+      speed: this.velocity.length(),
+      emergency: this.hook.emergency,
+      height: this.height,
       position: this.position,
       velocity: this.velocity,
       fallSpeed: this.survival.fallSpeed,
@@ -67,6 +76,7 @@ export class PlayerController {
     this.fsm.enter('IDLE')
     this.fsm.duration = 0
     this.survival.reset()
+    this.hook.reset()
     this.climb.detach()
     this.model.reset()
     this.model.pose(1, this)
@@ -80,6 +90,20 @@ export class PlayerController {
     if (!this.health.value) {
       fsm.enter('DEAD')
       climb.detach()
+      this.hook.reset()
+      return
+    }
+    if (this.hook.update(dt, input, yaw)) {
+      if (!this.health.value) {
+        fsm.enter('DEAD')
+        this.hook.reset()
+      }
+      if (this.hook.anchor) {
+        this.direction.subVectors(this.hook.anchor.world, p)
+        this.rotation.setFromAxisAngle(up, Math.atan2(-this.direction.x, -this.direction.z))
+      }
+      this.model.root.quaternion.slerp(this.rotation, 1 - Math.exp(-dt * 9))
+      this.model.pose(dt, this)
       return
     }
     if (climb.leap) {
@@ -185,7 +209,10 @@ export class PlayerController {
         fsm.enter(this.health.value ? 'LANDING' : 'DEAD')
       }
       this.collision.constrain(p)
-      if (!this.health.value) fsm.enter('DEAD')
+      if (!this.health.value) {
+        fsm.enter('DEAD')
+        this.hook.reset()
+      }
     }
     this.model.root.quaternion.slerp(this.rotation, 1 - Math.exp(-dt * 14))
     this.model.pose(dt, this)

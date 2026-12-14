@@ -15,7 +15,7 @@ try {
   })
   page.on('pageerror', (e) => {
     errors.push(e.message)
-    console.log(e.message)
+    console.log(e.stack)
   })
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.game?.renderer.info.render.calls > 0, null, { timeout: 15000 })
@@ -61,7 +61,101 @@ try {
     await page.evaluate(() => game.input.item === 1 || game.player.survival.bag.selected === 1),
     true,
   )
+  await page.keyboard.press('Escape')
+  await page.click('#home')
+  const train = async (n) => {
+    await page.selectOption('#training', { index: n })
+    await page.click('#start')
+    await page.waitForFunction((n) => game.drills.lesson === n, n)
+  }
+  await train(2)
+  await page.mouse.down({ button: 'right' })
+  await page.waitForFunction(() => game.player.hook.precision)
+  await page.mouse.up({ button: 'right' })
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => game.player.hook.connected, null, { timeout: 3500 })
+  await page.mouse.wheel(0, -300)
+  await page.mouse.wheel(0, -300)
+  await page.waitForFunction(() => game.player.height > 5, null, { timeout: 4500 })
+  await shot('rope')
+  console.log(
+    'Reel frame sample',
+    await page.evaluate(async () => {
+      const times = []
+      for (let n = 0; n < 31; n++) times.push(await new Promise(requestAnimationFrame))
+      return 30000 / (times.at(-1) - times[0])
+    }),
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => game.mode === 'pause')
+  assert.ok(
+    await page.evaluate(() => {
+      const before = game.player.hook.rope.length
+      game.advance(3)
+      return before === game.player.hook.rope.length
+    }),
+  )
+  await page.click('#start')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => !game.player.hook.connected)
+  await page.keyboard.press('Shift')
+  await page.waitForFunction(() => game.player.hook.boostCD > 0, null, { timeout: 1800 })
+  await page.keyboard.press('Escape')
+  await page.click('#home')
+  await train(6)
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => game.drills.passed, null, { timeout: 3000 })
+  await shot('rescue')
+  await page.keyboard.press('Escape')
+  await page.click('#home')
+  await train(0)
   await page.evaluate(() => game.renderer.setAnimationLoop(null))
+  await page.evaluate(() => {
+    const g = game,
+      p = g.player
+    p.reset()
+    g.titan.reset()
+    g.view.reset(p)
+    g.input.reset()
+    const a = g.titan.anchors.find((a) => a.id === 'AR-94')
+    p.climb.attach(a, p.position.copy(a.world).addScaledVector(a.normal, 0.53))
+    g.advance(80 / 120)
+  })
+  await page.keyboard.press('Space')
+  await page.evaluate(() => game.advance(87 / 120))
+  await page.keyboard.press('f')
+  await page.evaluate(() => {
+    for (let n = 0; n < 40; n++) {
+      game.advance(1 / 120)
+      if (game.player.hook.connected) break
+    }
+  })
+  await page.keyboard.down('d')
+  await page.evaluate(() => {
+    game.advance(41 / 120)
+    game.rope.update(0.016)
+    game.hud.update(game.player)
+    game.hookHUD.update(game.player, game.view)
+    game.renderer.render(game.world.scene, game.view.camera)
+  })
+  await page.keyboard.up('d')
+  await shot('swing')
+  await page.keyboard.press('e')
+  const returned = await page.evaluate(() => {
+    game.advance(0.64)
+    const p = game.player
+    return [p.state, p.climb.current?.part.name, p.height, p.health.value]
+  })
+  console.log('Head rescue + E', returned)
+  assert.equal(returned[1], 'Chest')
+  assert.ok(returned[2] > 15 && returned[3] > 0)
+  await page.evaluate(() => {
+    game.input.reset()
+    game.player.reset()
+    game.titan.reset()
+    game.view.reset(game.player)
+    game.rope.update(0)
+  })
   const ascent = await page.evaluate(() => {
     const g = game,
       p = g.player,
@@ -76,6 +170,8 @@ try {
       g.world.reset()
     }
     const render = () => {
+      g.rope.update(0)
+      g.hookHUD.update(p, g.view)
       g.hud.update(p)
       g.renderer.render(g.world.scene, g.view.camera)
     }
@@ -141,6 +237,7 @@ try {
       if (peak > 28.1) break
     }
     i.y = 0
+    g.hookHUD.update(p, g.view)
     g.hud.update(p)
     g.renderer.render(g.world.scene, g.view.camera)
     return { jump, landed, z, peak, names: [...names], state: p.state }

@@ -1,4 +1,14 @@
 export type State =
+  | 'GRAPPLE_ATTACHED'
+  | 'GRAPPLE_SWINGING'
+  | 'GRAPPLE_REELING'
+  | 'GRAPPLE_EXTENDING'
+  | 'GRAPPLE_EMERGENCY'
+  | 'GRAPPLE_OVERLOAD'
+  | 'GRAPPLE_RELEASE'
+  | 'AIRBORNE'
+  | 'AIR_BOOSTING'
+  | 'CLIMB_REATTACHING'
   | 'CRITICAL_HANG'
   | 'UNSTABLE'
   | 'APPROACHING'
@@ -35,6 +45,12 @@ export class PlayerStateMachine {
     }
   }
   get airborne() {
-    return this.state === 'DETACHING' || this.state === 'FALLING' || this.state === 'JUMPING'
+    return (
+      this.state.startsWith('GRAPPLE_') ||
+      this.state.startsWith('AIR') ||
+      this.state === 'DETACHING' ||
+      this.state === 'FALLING' ||
+      this.state === 'JUMPING'
+    )
   }
 }

@@ -31,7 +31,9 @@ export class HUDManager {
     el('keys').innerHTML = [
       ['W A S D', '이동 · 등반'],
       ['MOUSE', '시점 회전'],
-      ['SHIFT', '달리기 · 고속 등반'],
+      ['F / 우클릭', '갈고리 발사·해제 / 정밀 조준'],
+      ['휠 ↑ ↓', '로프 단축·연장 / 시점 거리'],
+      ['SHIFT', '달리기 · 고속 등반 · 공중 부스터'],
       ['SPACE', '점프 · 등반 중 이탈'],
       ['E', '붙잡기 · 긴급 재부착'],
       ['방향 + SPACE', '도약 후 E로 붙잡기'],
@@ -53,6 +55,7 @@ export class HUDManager {
     el('again').hidden = !paused
     el('home').hidden = el('record').hidden = !(dead || paused)
     el('help').hidden = dead
+    el('training').hidden = mode !== 'title'
     el('difficulty').hidden = mode !== 'title'
     text('status', paused ? '일시 정지' : dead ? 'GAME OVER' : '')
     const cause = p.health.last
@@ -84,7 +87,10 @@ export class HUDManager {
     const assist = (el('assist') as HTMLInputElement).checked
     const reduced = (el('reduce') as HTMLInputElement).checked
     document.body.classList.toggle('danger', p.grip.low || s.crisis || !!s.health.flash)
-    document.body.classList.toggle('wind', !reduced && (p.velocity.y < -12 || !!c.leap))
+    document.body.classList.toggle(
+      'wind',
+      !reduced && (p.velocity.length() > 17 || !!p.hook.boost || p.velocity.y < -12 || !!c.leap),
+    )
     document.body.classList.toggle('reduce', reduced)
     text('height', p.height.toFixed(1) + ' M')
     text(
@@ -171,7 +177,7 @@ export class HUDManager {
               ? 'W + SPACE　도약 후 E'
               : s.resting
                 ? 'REST POINT　악력 회복 중'
-                : !c.active && c.nearest(p.position)
+                : !p.hook.connected && !c.active && c.nearest(p.position)
                   ? 'E　붙잡기'
                   : assist && p.grip.level >= 2
                     ? '민트색 발판에서 휴식'

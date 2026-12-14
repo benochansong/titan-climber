@@ -16,6 +16,15 @@ export class CollisionSystem {
     this.feet = meshes.filter((m) => m.parent?.name.endsWith('Ankle'))
     for (const m of meshes) m.geometry.computeBoundingBox()
   }
+  obstruction(from: T.Vector3, to: T.Vector3, margin = 0.03) {
+    const len = this.dir.subVectors(to, from).length()
+    if (len <= margin) return
+    this.ray.set(from, this.dir.normalize())
+    this.ray.far = len - margin
+    this.hits.length = 0
+    this.ray.intersectObjects(this.nearby(from, to), false, this.hits)
+    return this.hits[0]
+  }
   distance(from: T.Vector3, to: T.Vector3) {
     this.dir.subVectors(to, from)
     const len = this.dir.length()
@@ -25,6 +34,7 @@ export class CollisionSystem {
     this.ray.intersectObjects(this.nearby(from, to), false, this.hits)
     return this.hits.length ? Math.max(0.12, this.hits[0].distance - 0.26) : len
   }
+  private inverse = new T.Matrix4()
   private normal = new T.Vector3()
   private center = new T.Vector3()
   sweep(p: T.Vector3, v: T.Vector3, dt: number) {
@@ -46,7 +56,17 @@ export class CollisionSystem {
     const hit = this.hits[0]
     if (!hit?.face) return 0
     this.normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld)
-    const speed = -v.dot(this.normal)
+    const mesh = hit.object
+    const motion = mesh.userData.previousWorld as T.Matrix4 | undefined
+    let relative = 0
+    if (motion) {
+      const prev = this.center
+        .copy(hit.point)
+        .applyMatrix4(this.inverse.copy(mesh.matrixWorld).invert())
+        .applyMatrix4(motion)
+      relative = T.MathUtils.clamp(this.dir.subVectors(hit.point, prev).dot(this.normal) / dt, -18, 18)
+    }
+    const speed = relative - v.dot(this.normal)
     if (speed <= 0) return 0
     v.addScaledVector(this.normal, speed * 1.06)
     if (this.normal.y > 0.74) {
