@@ -1,10 +1,11 @@
 import { chromium, firefox } from 'playwright-core'
-import { preview } from 'vite'
+import { loadEnv, preview } from 'vite'
 import { readFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const dir = '.test/release15'
 await mkdir(dir, { recursive: true })
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+const donationUrl = loadEnv('production', process.cwd()).VITE_ITCH_DONATE_URL?.trim()
 const server = await preview({ base: '/titan-climber/', preview: { host: '127.0.0.1', port: 5315 } })
 const url = server.resolvedUrls.local[0]
 const failures = []
@@ -44,6 +45,27 @@ try {
       assert.equal(await p.evaluate(() => !!window.game || !!document.querySelector('#tools')), false)
       assert.ok((await p.request.get(new URL('THIRD_PARTY.txt', url).href)).ok())
       await p.screenshot({ path: dir + '/' + channel + '-title.jpg' })
+      const support = p.locator('#support')
+      if (donationUrl) {
+        assert.equal(await support.innerText(), '후원하기')
+        assert.equal(await support.getAttribute('href'), donationUrl)
+        assert.equal(await support.getAttribute('rel'), 'noopener noreferrer')
+        assert.equal(await support.getAttribute('target'), '_blank')
+        // Exercise native link navigation without contacting a payment provider.
+        const context = p.context()
+        await context.route(donationUrl, (route) =>
+          route.fulfill({ body: 'Support', contentType: 'text/html' }),
+        )
+        const opened = context.waitForEvent('page', { timeout: 8000 })
+        await support.click()
+        const tab = await opened
+        await tab.waitForURL(donationUrl)
+        assert.equal(await tab.evaluate(() => window.opener === null), true)
+        await tab.close()
+        await context.unroute(donationUrl)
+        assert.equal(p.url(), url)
+        assert.ok(await p.isVisible('#enter'))
+      } else assert.ok(await support.isHidden())
       await p.click('#help')
       await p.selectOption('#lang', 'en')
       await p.selectOption('#quality', 'MEDIUM')
@@ -62,7 +84,12 @@ try {
       await p.waitForFunction(() => document.documentElement.lang === 'en')
       assert.equal(await p.inputValue('#quality'), 'MEDIUM')
       await p.setViewportSize({ width: 1280, height: 720 })
+      if (donationUrl) {
+        await p.getByRole('link', { name: 'Support · Open itch.io in a new tab' }).waitFor()
+        assert.equal(await support.innerText(), 'Support')
+      }
       await p.click('#enter')
+      assert.ok(await support.isHidden())
       await p.click('#hunt')
       assert.equal(await p.locator('.cards button').count(), 8)
       for (const a of ['guardian', 'standard', 'brief', 'start']) await p.click('[data-action="' + a + '"]')

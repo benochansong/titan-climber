@@ -11,6 +11,10 @@ CONQUER THE IMPOSSIBLE
 
 ## 실행
 
+[GitHub Pages에서 무료로 플레이](https://benochansong.github.io/titan-climber/) · [itch.io에서 후원하기](https://benochansong.itch.io/titan-climber/donate)
+
+GitHub Pages 빌드는 `.env.example`의 `VITE_ITCH_DONATE_URL` 값을 사용합니다. 같은 버튼을 표시하려면 빌드 전에 이 공개 URL을 환경 변수로 지정하거나 `.env.example`을 `.env.local`로 복사하세요. 값이 비어 있거나 itch.io의 HTTPS 후원 주소 형식과 다르면 버튼을 숨깁니다. 후원은 선택 사항이며 권장액은 itch.io에서 관리합니다.
+
 Node.js 22.12 이상과 WebGL 2를 지원하는 데스크톱 브라우저가 필요합니다. 프로젝트 루트에서 다음 명령을 실행하고 Vite가 출력한 주소를 엽니다.
 
 ```sh

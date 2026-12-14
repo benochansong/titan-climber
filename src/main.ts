@@ -3,6 +3,12 @@ import './hunt.css'
 import './interface.css'
 import { GameEngine } from './GameEngine'
 const status = document.getElementById('boot')!
+const donationUrl = import.meta.env.VITE_ITCH_DONATE_URL?.trim()
+if (donationUrl && /^https:\/\/[a-z0-9-]+\.itch\.io\/[a-z0-9-]+\/donate\/?$/i.test(donationUrl)) {
+  const support = document.querySelector<HTMLAnchorElement>('#support')!
+  support.href = donationUrl
+  support.hidden = false
+}
 function unavailable() {
   status.hidden = false
   document.getElementById('bootText')!.textContent =

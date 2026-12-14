@@ -990,6 +990,8 @@ export const english: Record<string, string> = {
   피로: 'Fatigue',
   설정: 'Settings',
   제작진: 'Credits',
+  후원하기: 'Support',
+  'itch.io에서 새 탭으로 열기': 'Open itch.io in a new tab',
   '저장된 사냥 기록 없음': 'No saved hunts',
   이어하기: 'Continue',
   '임무 시작': 'Start mission',

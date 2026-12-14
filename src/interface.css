@@ -215,7 +215,7 @@ html:not(.messages) :is(#impact, #mastery) {
 }
 
 body:not([data-cover]) #landing,
-body:not([data-cover]) #credits,
+body:not([data-cover]) #titleLinks,
 body[data-cover] :is(#basecamp, #start, #deploy, #hunt, #training, #difficulty, #teach),
 .stopped :is(#deploy, #teach) {
   display: none !important;
@@ -234,7 +234,7 @@ body[data-cover] :is(#basecamp, #start, #deploy, #hunt, #training, #difficulty, 
 }
 #landing button,
 #deploy,
-#credits,
+#titleLinks,
 #teach,
 #menu #help,
 #menu #start,
@@ -250,6 +250,48 @@ body[data-cover] :is(#basecamp, #start, #deploy, #hunt, #training, #difficulty, 
   cursor: default;
   border-color: #c2dade55;
   transform: none;
+}
+#titleLinks {
+  display: flex;
+  gap: 2.4%;
+}
+#titleLinks > * {
+  flex: 1;
+  height: 100%;
+  margin: 0;
+  font-size: inherit;
+}
+#support {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  color: var(--gold);
+  border: 1px solid #ffcc7799;
+  background: #1c1711bd;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  transition: 0.18s;
+}
+#support svg {
+  width: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+#support svg:last-child {
+  width: 0.75em;
+}
+#support:hover,
+#support:focus-visible {
+  border-color: var(--gold);
+  background: #49341dee;
+}
+#support:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
 }
 #landing #enter,
 #deploy,
