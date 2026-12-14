@@ -4,6 +4,7 @@ import type { TitanBodyPart as Part } from './TitanBodyPart'
 import type { AttackId } from './TitanAIConfig'
 import { lower, upper, up } from './TitanPerception'
 
+const goalScale = new Vector3()
 const down = new Vector3(0, -1, 0)
 const q = new Quaternion(),
   target = new Vector3(),
@@ -19,6 +20,7 @@ function reach(arm: Part, fore: Part, goal: Vector3, s: number, mix: number) {
     .copy(goal)
     .sub(parent.getWorldPosition(pole))
     .applyQuaternion(parent.getWorldQuaternion(q).invert())
+    .divideScalar(parent.getWorldScale(goalScale).x)
     .sub(arm.position)
   const a = 4.55,
     b = 6.43,
@@ -41,7 +43,7 @@ const goal = new Vector3()
 export function pose(ai: TitanAIController) {
   const t = ai.titan,
     x = ai.action,
-    id = x?.a.id
+    id = x?.a.motion
   const w = x?.windup ?? 0,
     u = x?.progress ?? 0,
     v = x?.activeTime ?? -1,
@@ -54,6 +56,7 @@ export function pose(ai: TitanAIController) {
     breaker = id === 'GRAPPLE_BREAKER',
     joint = x?.choice.joint ?? ''
   const { torso, pelvis, head, neck, root } = t
+  const size = t.root.scale.y
   root.position.copy(ai.position)
   root.rotation.y = ai.yaw
   torso.rotation.z += ai.recoil
@@ -214,7 +217,10 @@ export function pose(ai: TitanAIController) {
         goal.applyAxisAngle(up, x.yaw).add(x.origin)
       } else {
         goal.copy(x.aim).sub(x.origin).applyAxisAngle(up, -x.yaw)
-        goal.y = MathUtils.clamp(goal.y, 14, id === 'LAST_GUARDIAN' ? 31 : 26) + 3.8 - 8 * smooth(u, 0, 1)
+        goal.y =
+          MathUtils.clamp(goal.y, 14 * size, (id === 'LAST_GUARDIAN' ? 31 : 26) * size) +
+          3.8 -
+          8 * smooth(u, 0, 1)
         goal.x += s * (1.7 - 4 * u)
         goal.z = Math.max(4.8, goal.z + 1)
         goal.applyAxisAngle(up, x.yaw).add(x.origin)
@@ -233,6 +239,16 @@ export function pose(ai: TitanAIController) {
     }
   }
   if (spin && x?.done) root.rotation.y = ai.yaw
+  if (t.variant !== 'stone' && x) {
+    const energy = x.a.effect
+    if (['pulse', 'beam', 'salvo', 'fireball', 'breath'].includes(energy)) {
+      head.rotation.x += 0.32 * snap
+      torso.rotation.x += 0.15 * swing
+    }
+    if (energy === 'vent' || energy === 'eruption' || energy === 'inferno') torso.rotation.x += 0.3 * blend
+    if (energy === 'spark' || energy === 'hot') neck.rotation.z += 0.16 * tremor
+    if (energy === 'pull' || energy === 'push') pelvis.rotation.y += 0.25 * blend
+  }
   for (const core of t.weakPoints)
     core.scale.multiplyScalar((1 + snap * 1.44 + swing * 0.32) * (body.power ? 1 : 0.45))
 }

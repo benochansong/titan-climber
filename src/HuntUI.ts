@@ -1,4 +1,5 @@
-import { rageNames, roster } from './BossConfig'
+import { heatName } from './BossField'
+import { rageNames, roster, registry, stone, devices } from './BossConfig'
 import { levels, clock, validate, saveKey, HuntRecords, capture } from './HuntRecords'
 import { weapons } from './CombatConfig'
 import { el } from './HUDManager'
@@ -14,11 +15,99 @@ const row = (label: string, value: string | number) =>
   '<div><span>' + label + '</span><b>' + value + '</b></div>'
 const input = (id: string) => el(id) as HTMLInputElement
 const difficulty = () => el('difficulty') as HTMLSelectElement
-const fields = ['difficulty', 'audio', 'slow', 'reduce', 'zoom', 'dynamic', 'shake', 'assist', 'guide']
+const fields = [
+  'quality',
+  'difficulty',
+  'audio',
+  'slow',
+  'reduce',
+  'zoom',
+  'dynamic',
+  'shake',
+  'assist',
+  'guide',
+]
 const pad = (n: number) => String(n).padStart(2, '0')
-const labels = ['하부 장갑', '중앙 장갑', '가슴 핵', '머리 장갑', '최종 핵']
 export class HuntUI {
   weapon = 0
+  selected = stone
+  lesson = 0
+  passed = false
+  train() {
+    const { ai, titan, player: p, hunt: h, field: f, view, combat } = this.g
+    if (!f) return
+    h.tainted = true
+    this.passed = false
+    h.cinema(1, true)
+    titan.update(0, undefined, ai)
+    h.cinema(1)
+    const iron = h.boss.model === 'iron',
+      n = this.lesson,
+      ds = combat.destruction
+    if (iron && n === 6) {
+      for (const id of devices) ds.reduce(id)
+      ds.step(3)
+      ds.reduce('Chest')
+      ds.step(3)
+      ds.debris.reset()
+      h.resolve(0.01)
+    }
+    const id = (
+      iron
+        ? ['AR-3', 'AR-2', 'BR-11', '', 'AR-4', 'AR-10']
+        : ['AR-3', 'AR-4', 'AR-3', 'BR-11', 'BR-11', 'AR-6']
+    )[n - 1]
+    const a = titan.anchors.find((k) => k.id === id)
+    if (a) p.climb.attach(a, p.position.copy(a.world).addScaledVector(a.normal, 0.53))
+    view.reset(p)
+    if (!iron) f.heat = 65
+    if (iron && n === 2) {
+      f.forced = 'WARNING'
+      f.trainingSafe = 'R Calf'
+    }
+    if (!iron && [1, 3, 6].includes(n)) f.forced = 'HOT'
+    if (n === 4) ai.force(iron ? 'ENERGY_BEAM' : 'LAVA_ERUPTION')
+  }
+  check() {
+    const { player: p, hunt: h, field: f, combat, ai } = this.g
+    if (!f || this.passed) return
+    const n = this.lesson,
+      id = p.climb.current?.id,
+      iron = h.boss.model === 'iron'
+    if (iron && n === 2)
+      f.forced = h.time < 1 ? 'WARNING' : h.time < 3 ? 'ACTIVE' : h.time < 8 ? 'OFFLINE' : ''
+    const hit = combat.damage.get('R Shoulder').fraction < 1,
+      avoid = h.time > 3.5 && p.health.value === 100 && !!ai.action
+    this.passed = !!(
+      iron
+        ? [
+            id === 'AR-4',
+            h.time >= 3 && id === 'AR-3' && h.time < 8 && !f.exposed && p.health.value === 100,
+            hit,
+            avoid,
+            p.hook.connected,
+            h.phase === 5,
+          ]
+        : [
+            id === 'AR-4',
+            f.coolant < 2,
+            id === 'AR-4' && f.heat < 50,
+            avoid && id !== 'BR-11',
+            hit,
+            p.hook.connected,
+          ]
+    )[n - 1]
+  }
+  nextLesson() {
+    if (!this.lesson || !this.passed) return
+    if (this.lesson === 6) {
+      this.g.change('title')
+      this.page('BOSS_SELECTION')
+      return
+    }
+    this.lesson++
+    this.launch(false)
+  }
   private panel = el('campaign')
   private get h() {
     return this.g.hunt
@@ -30,7 +119,14 @@ export class HuntUI {
         v = saved[key]
       if (v === undefined) continue
       if (f.type === 'checkbox') f.checked = v === 'true'
-      else if (key === 'difficulty' ? levels.some((l) => l === v) : Number.isFinite(+v)) f.value = v
+      else if (
+        key === 'quality'
+          ? ['LOW', 'MEDIUM', 'HIGH'].includes(v)
+          : key === 'difficulty'
+            ? levels.some((l) => l === v)
+            : Number.isFinite(+v)
+      )
+        f.value = v
     }
     el('hunt').onclick = () => this.page('BOSS_SELECTION')
     this.panel.onclick = (e) => {
@@ -49,7 +145,21 @@ export class HuntUI {
         difficulty().value = action.slice(6)
         this.page('BOSS_SELECTION')
       }
-      if (action === 'guardian' || action === 'loadout') this.page('LOADOUT_SELECTION')
+      const target = registry.find((b) => b.id === action)
+      if (target && this.h.records.data.unlocked.includes(action)) {
+        if (this.h.active) g.change('title')
+        this.selected = target
+        this.lesson = 0
+        this.page('LOADOUT_SELECTION')
+      }
+      if (action.startsWith('practice-')) {
+        const [, id, n] = action.split('-')
+        this.selected = registry.find((b) => b.id === id)!
+        this.lesson = Number(n)
+        this.weapon = 0
+        this.launch(false)
+      }
+      if (action === 'loadout') this.page('LOADOUT_SELECTION')
       if (action.startsWith('gear-')) {
         this.weapon = Number(action.slice(5))
         this.page('LOADOUT_SELECTION')
@@ -64,6 +174,7 @@ export class HuntUI {
     this.panel.hidden = true
     ;(el('training') as HTMLSelectElement).selectedIndex = 0
     this.g.change('play', true, true, retry)
+    if (!this.h.records.data.unlocked.includes(this.selected.id)) this.h.tainted = true
   }
   persist() {
     this.h.records.settings(
@@ -73,7 +184,13 @@ export class HuntUI {
     )
   }
   hide() {
-    this.panel.hidden = el('cinema').hidden = el('objective').hidden = el('phaseLine').hidden = true
+    document.body.classList.remove('ash')
+    el('fieldHud').hidden =
+      this.panel.hidden =
+      el('cinema').hidden =
+      el('objective').hidden =
+      el('phaseLine').hidden =
+        true
     document.body.classList.remove('evac')
   }
   private page(state: MissionState) {
@@ -87,7 +204,19 @@ export class HuntUI {
     h.state = state
     const heading = (n: string, text: string) =>
       '<div class="folio">TITAN CLIMBER　 /　 ' + n + '</div><h2>' + text + '</h2>'
-    const boss = '<p class="sub">01　/　STONE GUARDIAN　 ·　' + l + '　 ·　' + h.boss.stage + '</p>'
+    const b = this.selected,
+      profile = roster.find((v) => v.id === b.id)!,
+      next = roster[profile.index + 1]
+    const boss =
+      '<p class="sub">' +
+      pad(profile.index + 1) +
+      '　/　' +
+      b.name +
+      '　 ·　' +
+      l +
+      '　 ·　' +
+      b.stage +
+      '</p>'
     let content = '',
       nav = ''
     if (state === 'BOSS_SELECTION') {
@@ -103,11 +232,11 @@ export class HuntUI {
               ready = b.implemented && open
             return (
               '<button ' +
-              (ready ? 'data-action="guardian"' : 'disabled') +
+              (ready ? 'data-action="' + b.id + '"' : 'disabled') +
               '><small>' +
               pad(b.index + 1) +
               '　/　' +
-              (ready ? 'PLAY' : open ? 'UNLOCKED · 준비 중' : 'LOCKED · 준비 중') +
+              (ready ? 'PLAY' : open ? 'UNLOCKED · 준비 중' : b.implemented ? 'LOCKED' : 'LOCKED · 준비 중') +
               '</small><b>' +
               b.name +
               '</b><span>' +
@@ -129,6 +258,22 @@ export class HuntUI {
           })
           .join('') +
         '</div>'
+      content +=
+        '<details><summary>특수 훈련　 /　 TRAINING　 ·　기록 및 보상 제외</summary>' +
+        registry
+          .slice(1)
+          .map(
+            (b) =>
+              '<p>' +
+              b.name +
+              '</p><div class="lessons">' +
+              b.lessons
+                .map((v, i) => option('practice-' + b.id + '-' + (i + 1), pad(i + 1) + '　' + v))
+                .join('') +
+              '</div>',
+          )
+          .join('') +
+        '</details>'
       nav = home
     } else if (state === 'LOADOUT_SELECTION') {
       content =
@@ -156,11 +301,21 @@ export class HuntUI {
       nav = option('brief', 'MISSION BRIEFING') + option('select', 'BACK')
     } else if (state === 'MISSION_BRIEFING') {
       content =
-        heading('03　 /　 MISSION BRIEFING', 'STONE GUARDIAN') +
+        heading('03　 /　 MISSION BRIEFING', b.name) +
         boss +
-        '<div class="brief"><small>LEVEL 01　 /　 고대 암석형 거인 · 30 m</small><p>발 구르기와 팔 공격을 피하고 전신 몸부림에 대비하세요.<br>장갑이 무너질 때는 균열을 벗어나세요. 최종 핵 폭주에 주의하세요.</p><small>HUNT PLAN　 /　 ' +
+        '<div class="brief"><small>LEVEL ' +
+        pad(profile.index + 1) +
+        '　 /　 ' +
+        profile.kind +
+        ' · ' +
+        profile.size +
+        '</small><p>' +
+        b.briefing +
+        '</p><small>HUNT PLAN　 /　 ' +
         weapons[this.weapon].name +
-        '</small><p>WASD 이동 · E 부착 · 좌클릭 공격 · Ctrl 저항 · F 추락 구조<br>무릎을 부수면 상체가 낮아지고 팔 관절을 부수면 직접 공격이 줄어듭니다.<br>가슴 하부와 중앙 장갑을 벗겨 동력 핵을 파괴하세요. 머리 장갑 안쪽의 최종 핵이 목표입니다.</p></div>'
+        '</small><p>WASD 이동 · E 부착 · 좌클릭 공격 · Ctrl 저항 · F 추락 구조<br>' +
+        b.plan +
+        '</p></div>'
       nav =
         option('start', 'START MISSION') +
         option('difficulty', 'CHANGE DIFFICULTY') +
@@ -244,15 +399,18 @@ export class HuntUI {
         prizes +
         '</div><p>' +
         (paid?.unlocked
-          ? 'IRON COLOSSUS　 /　 해금 조건 달성 · 개발 예정'
+          ? next.name + '　 /　 ' + (next.implemented ? '해금 완료' : '해금 조건 달성 · 개발 예정')
           : paid
             ? '임무 보상 지급 완료'
             : '테스트 전투 · 보상 없음') +
+        (paid ? '　 /　 ' + b.material + ' +1　 ·　 보유 ' + data.materials[b.id] : '') +
         '</p>'
       nav =
         (rewards ? option('result', 'RESULT') : option('reward', 'REWARDS')) +
         retry +
-        '<button disabled>NEXT BOSS · 준비 중</button>' +
+        (next.implemented && data.unlocked.includes(next.id)
+          ? option(next.id, 'NEXT BOSS')
+          : '<button disabled>NEXT BOSS · 준비 중</button>') +
         select +
         home
     }
@@ -287,6 +445,56 @@ export class HuntUI {
     document.body.classList.toggle('evac', escape)
     el('hud').hidden = !h.fighting && !escape
     phase.hidden = goal.hidden = !h.fighting
+    const field = el('fieldHud'),
+      f = this.g.field
+    field.hidden = !h.fighting || !f
+    document.body.classList.toggle('ash', !!f?.ash && h.fighting)
+    const instruction =
+      f && h.phase <= 2 && devices.every((id) => !d.get(id).durability)
+        ? '장치 탈락 중 · 파편 주의'
+        : h.config?.goal
+    if (f && !field.hidden) {
+      const info = devices
+        .map(
+          (id, i) =>
+            h.boss.labels[i] +
+            ' ' +
+            Math.ceil(d.get(id).durability) +
+            (d.blocked.has(id) && d.get(id).durability ? ' 🔒' : ''),
+        )
+        .join('　')
+      const text =
+        '<b>' +
+        info +
+        '</b><br>' +
+        (h.boss.model === 'iron'
+          ? f.shield + '　' + Math.round(devices.reduce((v, id) => v + d.get(id).fraction, 0) * 50) + '%'
+          : 'HEAT ' +
+            Math.ceil(f.heat) +
+            '　' +
+            heatName(f.heat) +
+            '<progress max="100" value="' +
+            Math.round(f.heat) +
+            '"></progress>5　냉각제 ×' +
+            f.coolant +
+            (f.cooldown ? '　' + Math.ceil(f.cooldown) + 's' : '')) +
+        '<br>' +
+        f.surface +
+        '　' +
+        (this.lesson === 2 && h.boss.model === 'iron' ? '⚡ ' + f.state('R Knee') : f.warning) +
+        (this.lesson
+          ? '<p>TRAINING ' +
+            pad(this.lesson) +
+            '　' +
+            (this.passed ? '완료　Enter →' : h.boss.lessons[this.lesson - 1]) +
+            '</p>'
+          : '')
+      if (field.dataset.text !== text) {
+        field.innerHTML = text
+        field.dataset.text = text
+      }
+      field.classList.toggle('danger', f.heat > 75 || f.warning.includes('ACTIVE'))
+    }
     if (h.fighting) {
       const hp = (id: string) =>
         d.open(id)
@@ -309,9 +517,9 @@ export class HuntUI {
         '</p>' +
         (input('guide').checked
           ? '<span>' +
-            h.config.goal +
+            instruction +
             '</span><p>' +
-            h.boss.goals.map((id, i) => (d.get(id).detached ? '✓ ' : '· ') + labels[i]).join('　') +
+            h.boss.goals.map((id, i) => (d.get(id).detached ? '✓ ' : '· ') + h.boss.labels[i]).join('　') +
             '</p>'
           : '')
       if (goal.dataset.text !== text) {
@@ -327,9 +535,12 @@ export class HuntUI {
     switch (h.state) {
       case 'BOSS_INTRO':
         skip = true
-        title = h.age > 3 ? 'STONE GUARDIAN' : 'ANCIENT RUINS'
-        line = h.age > 3 ? '암석의 수호자' : '고대 유적'
-        kicker = 'ANCIENT COLOSSUS　—　BOSS 01'
+        title = h.age > 3 ? h.boss.name : h.boss.stage
+        line =
+          h.age > 3
+            ? roster[registry.indexOf(h.boss)].subtitle
+            : ['고대 유적', '붕괴된 미래 도시', '화산 분화구'][registry.indexOf(h.boss)]
+        kicker = 'TITAN CLIMBER　—　BOSS ' + pad(registry.indexOf(h.boss) + 1)
         break
       case 'BATTLE_READY':
         title = 'HUNT BEGINS'
@@ -338,11 +549,13 @@ export class HuntUI {
         title = h.config.name
         kicker = 'PHASE 0' + h.phase
         line =
-          h.phase === 3
-            ? 'PRIMARY CORE DESTROYED　 /　 FINAL CORE SHIELD OFFLINE'
-            : h.phase === 4
-              ? 'FINAL CORE EXPOSED'
-              : h.config.goal
+          h.boss !== stone
+            ? instruction
+            : h.phase === 3
+              ? 'PRIMARY CORE DESTROYED　 /　 FINAL CORE SHIELD OFFLINE'
+              : h.phase === 4
+                ? 'FINAL CORE EXPOSED'
+                : h.config.goal
         break
       case 'FINAL_STRIKE':
         title = 'FINAL STRIKE'
@@ -368,7 +581,7 @@ export class HuntUI {
         break
       case 'VICTORY':
         skip = true
-        kicker = 'STONE GUARDIAN DEFEATED'
+        kicker = h.boss.name + ' DEFEATED'
         title = 'TITAN CONQUERED'
         line = 'MISSION COMPLETE'
         break
@@ -424,6 +637,22 @@ export class HuntUI {
     }
     const reach = (n: number) => {
       if (!h.fighting) return
+      if (h.boss !== stone) {
+        ds.reduce(devices[0])
+        if (n >= 3) ds.reduce(devices[1])
+        ds.step(3)
+        if (n >= 4) {
+          ds.reduce('Chest')
+          ds.step(3)
+          ds.reduce('Primary')
+        }
+        if (n === 5) {
+          ds.reduce('Head')
+          ds.step(3)
+          ds.reduce('Final')
+        }
+        return
+      }
       if (n === 2) ds.reduce('R Knee')
       if (n >= 3) {
         ds.reduce('Chest')
@@ -446,7 +675,28 @@ export class HuntUI {
       ds.step(3)
       ds.reduce('Primary', 0.5)
     })
-    for (const id of h.boss.phases[3].attacks.slice(0, 5)) btn(id, () => ai.force(id))
+    for (const b of registry)
+      btn('TEST ' + b.name, () => {
+        this.selected = b
+        this.lesson = 0
+        this.launch(false)
+        h.tainted = true
+      })
+    for (const id of devices) btn(id, () => ds.reduce(id))
+    const moves = document.createElement('select'),
+      ids = [...new Set(registry.flatMap((b) => b.phases.flatMap((p) => p.attacks)))]
+    for (const id of ids) moves.add(new Option(id, id))
+    box.append(moves)
+    btn('패턴 실행', () => ai.force(ids[moves.selectedIndex]))
+    btn('용암 분출', () => ai.force('LAVA_ERUPTION'))
+    for (const v of ['WARNING', 'ACTIVE', 'HOT', 'COOL', ''])
+      btn(v || 'AUTO', () => {
+        if (this.g.field) this.g.field.forced = v
+      })
+    btn('HEAT +25', () => {
+      const f = this.g.field
+      if (f) f.heat = (Math.floor(f.heat / 25) * 25 + 25) % 125
+    })
     btn('붕괴 · 탈출', () => {
       reach(5)
       this.g.advance(1.7)
@@ -469,6 +719,7 @@ export class HuntUI {
     })
     btn('보상 모의 지급', () => {
       const mock = new HuntRecords({ getItem: () => null, setItem: () => {} })
+      mock.data.unlocked.push(h.boss.id)
       const s = capture(c, h.tally, 1)
       s.broken.push('Final')
       s.exposed = true

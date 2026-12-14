@@ -335,3 +335,97 @@
     letter-spacing: 0;
   }
 }
+#fieldHud {
+  position: fixed;
+  left: 3.4%;
+  top: 54%;
+  max-width: 24vw;
+  pointer-events: none;
+  background: linear-gradient(90deg, #04131be6, transparent);
+  padding: 8px 10px;
+  border-left: 2px solid currentColor;
+  color: #83f4ec;
+  line-height: 1.6;
+  font:
+    600 clamp(11px, 1.6vh, 16px)/1.55 'Barlow Condensed',
+    sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+#fieldHud.danger {
+  color: #ff9d68;
+}
+#fieldHud progress {
+  display: block;
+  height: 6px;
+  accent-color: currentColor;
+}
+#fieldHud p {
+  color: #fff;
+}
+.sheet summary {
+  cursor: pointer;
+  color: #8eeedc;
+  padding: 1em 0;
+}
+.lessons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.5rem;
+}
+.lessons button {
+  font-size: 13px;
+}
+body.ash #world {
+  filter: contrast(0.81) saturate(0.45) brightness(0.78);
+}
+#objective {
+  word-break: keep-all;
+}
+body:has(#objective:not([hidden])) #mastery {
+  top: 51%;
+}
+body:has(#objective:not([hidden])) #impact {
+  top: 55%;
+  font-size: clamp(12px, 2vh, 17px);
+}
+body:has(#objective:not([hidden])) #actionInfo {
+  top: 62%;
+  font-size: clamp(11px, 1.8vh, 15px);
+}
+body:has(#fieldHud:not([hidden])) #integrity {
+  top: 31%;
+  transform: scale(0.82);
+  transform-origin: top left;
+}
+body:has(#fieldHud:not([hidden])) #integrity div:last-child:not(:empty) {
+  position: absolute;
+  top: 0;
+  left: 89%;
+  background: #071417c9;
+  padding: 8px;
+}
+#fieldHud {
+  top: 50%;
+  max-width: 25vw;
+  background: linear-gradient(90deg, #04131be6 75%, transparent);
+  font-size: clamp(11px, 1.75vh, 15px);
+}
+#fieldHud p {
+  margin: 3px 0 0;
+  line-height: 1.2;
+}
+#fieldHud progress {
+  width: 100%;
+  margin: 2px 0;
+  --color: currentColor;
+}
+@media (max-height: 650px) {
+  body:has(#fieldHud:not([hidden])) #integrity {
+    transform: scale(0.65);
+    top: 32%;
+  }
+  #fieldHud {
+    transform-origin: top left;
+    transform: scale(0.83);
+  }
+}

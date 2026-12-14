@@ -182,7 +182,7 @@ export class DestructionSystem {
       return this.ai.combat.exposed ? 'VULNERABLE' : 'EXPOSED'
     }
     if (id === 'Final' && !this.d.get('Primary').detached) return 'SHIELDED'
-    if (gates[id].some((k) => this.d.get(k).detached)) return 'PARTIALLY_EXPOSED'
+    if (gates[id]?.some((k) => this.d.get(k).detached)) return 'PARTIALLY_EXPOSED'
     if (z.discovered) return this.scanTime > scanner.duration - 0.6 ? 'DETECTED' : 'ARMORED'
     return 'HIDDEN'
   }
@@ -224,7 +224,7 @@ export class DestructionSystem {
       if (z.joint && !z.durability) joints.push(z.id)
     }
     const available = this.available()
-    const mandatory = ['Chest', 'Chest Lower', 'Primary', 'Head', 'Final']
+    const mandatory = this.d.boss.goals
     return {
       integrity: hp / max,
       armor: armor / outer,
@@ -326,6 +326,7 @@ export class DestructionSystem {
       this.award(0, 'PRIMARY CORE DESTROYED')
     }
     for (const [id, parents] of Object.entries(gates)) {
+      if (this.d.boss.model !== 'stone' && id === 'Primary' && z.id !== 'Chest') continue
       if (!parents.includes(z.id) || !this.d.open(id)) continue
       const child = this.d.get(id)
       child.discovered = true
@@ -345,15 +346,18 @@ export class DestructionSystem {
       this.emit('DESTRUCTION_CHAIN', z, h)
       if (key !== 'D') this.award(0, this.complete.size >= 4 ? 'DESTRUCTION MASTER' : 'CHAIN DESTRUCTION')
     }
-    const phase = this.d.get('Final').detached
-      ? 5
-      : this.d.open('Final')
-        ? 4
-        : this.d.get('Primary').detached
-          ? 3
-          : this.d.open('Primary') || z.joint
-            ? 2
-            : 1
+    const phase =
+      this.d.boss.model !== 'stone'
+        ? this.d.boss.phases.reduce((n, p, i) => (p.enter(this.d) ? i + 1 : n), 1)
+        : this.d.get('Final').detached
+          ? 5
+          : this.d.open('Final')
+            ? 4
+            : this.d.get('Primary').detached
+              ? 3
+              : this.d.open('Primary') || z.joint
+                ? 2
+                : 1
     if (phase > this.phase) {
       this.phase = phase
       this.emit('PHASE_CANDIDATE', z, h)

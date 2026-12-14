@@ -28,7 +28,7 @@ export class GrappleTargeting {
     this.shortlist.length = 0
     this.ranks.fill(Infinity)
     for (const a of p.climb.anchors) {
-      if (!a.active || !a.connectable || (rescue && !a.emergency)) continue
+      if (!a.active || a.inactivePower || !a.connectable || (rescue && !a.emergency)) continue
       const off = this.offset.subVectors(a.world, p.position)
       const d2 = off.lengthSq()
       if (d2 < 2.1 ** 2 || d2 > (this.range * 1.85) ** 2 || (rescue && off.y < 0.8)) continue

@@ -212,6 +212,8 @@ export class TitanController {
     }
     a.bake(part)
   }
+  variant: 'stone' | 'iron' | 'magma' = 'stone'
+  articulation?: (dt: number) => void
   kneel = 0
   fall = 0
   reset() {
@@ -304,6 +306,7 @@ export class TitanController {
         b.arm.rotation.x *= 1 - f
       }
     }
+    this.articulation?.(dt)
     this.root.updateMatrixWorld(true)
     for (const part of this.parts) {
       part.motion.sample(part, dt, ai?.action?.active ? ai.action.a.id : undefined)

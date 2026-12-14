@@ -114,7 +114,9 @@ export class SceneManager {
           [rand() * 0.63, 0, rand() - 0.84],
         )
     }
-    land.bake(scene).castShadow = false
+    const floor = land.bake(scene)
+    floor.castShadow = false
+    for (const m of [floor, ground, dome]) m.userData.ancient = true
     for (let i = 0; i < 40; i++) {
       const t = (i * Math.PI) / 20,
         x = Math.sin(t) * 41,
@@ -144,6 +146,7 @@ export class SceneManager {
         )
     }
     this.ruins = ruins.bake(scene)
+    this.ruins.userData.ancient = true
     this.ruins.userData.perimeter = true
     const mote = new T.BufferGeometry()
     mote.setAttribute(

@@ -46,11 +46,13 @@ export class FractureFX {
     const line = fissure()
     for (const z of system.d.zones.values()) {
       const crack = new Mesh(line.geometry, line.material)
+      crack.userData.fracture = true
       crack.visible = false
       z.part.add(crack)
       this.cracks.set(z, crack)
       if (z.core || z.id === 'Conduit') {
         const core = new Mesh(this.shell, new MeshBasicMaterial({ color: 0x61ffe1, side: DoubleSide }))
+        core.userData.fracture = true
         core.visible = false
         core.position.copy(z.center)
         core.position.z += Math.sign(z.center.z) * 0.105
@@ -69,12 +71,13 @@ export class FractureFX {
     }
     system.subscribe((e) => {
       const z = system.d.get(e.partId)
-      if (e.type === 'ON_PART_HIT') {
+      if (e.type === 'ON_PART_HIT' && this.cracks.has(z)) {
         const m = this.cracks.get(z)!
         m.position.copy(z.lastPoint)
         if (z.plate) {
           m.position.copy(z.center)
-          m.position.z += Math.sign(z.center.z) * (z.dimensions.z * 0.5 + 0.103)
+          m.position.z +=
+            Math.sign(z.center.z) * (z.dimensions.z * 0.5 + (system.d.boss.model === 'stone' ? 0.103 : 0.37))
           m.rotation.set(0, 0, 0)
         } else {
           const n = temp.copy(e.direction).negate().transformDirection(z.part.matrixWorld.clone().invert())

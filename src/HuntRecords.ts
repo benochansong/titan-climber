@@ -19,6 +19,7 @@ export const clock = (s: number) =>
   ':' +
   ((Math.round(s * 100) % 6000) / 100).toFixed(2).padStart(5, '0')
 export class Tally {
+  mastery = 0
   damage = 0
   weak = 0
   momentum = 0
@@ -58,7 +59,7 @@ export function evaluate(s: Stats, escaped: boolean) {
     15 * unit(0.62 * unit(s.peak / 28) + 0.38 * unit(s.distance / 24 + s.air / 550 + s.rescues * 0.3)),
     15 * unit(1 - s.damage / 140 - s.falls * 0.09 - s.items * 0.04),
     10 * unit((900 - s.time) / 480),
-    10 * unit((s.perfect + s.counters + 0.5 * s.dodges) / 3),
+    10 * unit((s.perfect + s.counters + 0.5 * s.dodges + Math.min(2, s.mastery)) / 3),
     escaped ? 5 : 0,
   ]
   const score = Math.round(components.reduce((a, b) => a + b, 0) * 100) / 100
@@ -68,6 +69,8 @@ type RecordEntry = { count: number; best: number; fastest: number; grade: string
 type Save = {
   version: number
   records: Record<string, RecordEntry>
+  materials: Record<string, number>
+  totals: Record<string, { parts: number; peak: number; combo: number; rescues: number }>
   wallet: number[]
   unlocked: string[]
   first: string[]
@@ -84,7 +87,9 @@ const ids = (v: unknown): string[] =>
 export function validate(raw: unknown): Save {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Partial<Save>
   const save: Save = {
-    version: 1,
+    version: 2,
+    materials: {},
+    totals: {},
     records: {},
     wallet: [0, 1, 2, 3].map((i) => Math.floor(positive(data.wallet?.[i]))),
     unlocked: ['guardian'],
@@ -93,7 +98,8 @@ export function validate(raw: unknown): Save {
     settings: {},
   }
   for (const b of roster) {
-    if (ids(data.unlocked).includes(b.id) && b.index) save.unlocked.push(b.id)
+    if (ids(data.unlocked).includes(b.id) && b.index && !save.unlocked.includes(b.id))
+      save.unlocked.push(b.id)
     if (ids(data.first).includes(b.id)) save.first.push(b.id)
     for (const level of levels) {
       const key = b.id + '-' + level,
@@ -107,6 +113,17 @@ export function validate(raw: unknown): Save {
         r.best > 100
       )
         continue
+      const t = data.totals?.[key]
+      save.totals[key] = {
+        parts: positive(t?.parts),
+        peak: positive(t?.peak),
+        combo: positive(t?.combo),
+        rescues: positive(t?.rescues),
+      }
+      if (!save.first.includes(b.id)) save.first.push(b.id)
+      const next = roster[b.index + 1]?.id
+      if (next && !save.unlocked.includes(next)) save.unlocked.push(next)
+      save.materials[b.id] = Math.floor(positive(data.materials?.[b.id]))
       save.records[key] = { count: r.count, best: r.best, grade: rank(r.best).id, fastest: r.fastest }
     }
   }
@@ -156,6 +173,7 @@ export class HuntRecords {
     if (this.local) this.read()
     if (
       !id ||
+      !this.data.unlocked.includes(boss.id) ||
       this.data.paid.includes(id) ||
       !s.broken.includes('Final') ||
       !s.exposed ||
@@ -187,6 +205,14 @@ export class HuntRecords {
           : boss.repeatCore
         : Math.round(n * multiplier[s.level] * (i === 0 ? rank(score).credit : 1)),
     )
+    next.materials[boss.id] = (next.materials[boss.id] ?? 0) + 1
+    const t = next.totals[key]
+    next.totals[key] = {
+      parts: (t?.parts ?? 0) + s.broken.length,
+      peak: Math.max(t?.peak ?? 0, s.peak),
+      combo: Math.max(t?.combo ?? 0, s.combo),
+      rescues: (t?.rescues ?? 0) + s.rescues,
+    }
     next.wallet = next.wallet.map((n, i) => n + reward[i])
     next.paid.push(id)
     this.write(next)

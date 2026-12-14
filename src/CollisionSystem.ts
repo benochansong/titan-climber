@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { config } from './GameConfig'
 export class CollisionSystem {
+  radius: number = config.arenaRadius
   private ray = new T.Raycaster()
   private dir = new T.Vector3()
   private hits: T.Intersection[] = []
@@ -21,6 +22,12 @@ export class CollisionSystem {
     this.meshes.push(m)
     this.inner.push(m)
     if (solid) this.feet.push(m)
+  }
+  unregister(m: T.Mesh) {
+    for (const list of [this.meshes, this.inner, this.feet]) {
+      const i = list.indexOf(m)
+      if (i >= 0) list.splice(i, 1)
+    }
   }
   obstruction(from: T.Vector3, to: T.Vector3, margin = 0.03) {
     const len = this.dir.subVectors(to, from).length()
@@ -89,9 +96,9 @@ export class CollisionSystem {
   }
   constrain(p: T.Vector3) {
     const d = Math.hypot(p.x, p.z)
-    if (d > config.arenaRadius) {
-      p.x *= config.arenaRadius / d
-      p.z *= config.arenaRadius / d
+    if (d > this.radius) {
+      p.x *= this.radius / d
+      p.z *= this.radius / d
     }
     for (const m of this.feet) {
       if (m.layers.mask === 0) continue

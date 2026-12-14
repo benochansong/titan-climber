@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { variantPilot } from './variantPilot.mjs'
 import { pilot } from './missionPilot.mjs'
 export async function huntBrowser(page, shot) {
   await page.reload()
@@ -16,6 +17,9 @@ export async function huntBrowser(page, shot) {
         g.combatHUD.update()
         g.hookHUD.update(g.player, g.view)
         g.mission.update(0.016)
+        g.rig?.detail(g.view.camera)
+        g.field?.draw()
+        g.arena?.update(g.hunt.time, 1)
       }
       g.renderer.render(g.world.scene, g.view.camera)
     })
@@ -153,7 +157,214 @@ export async function huntBrowser(page, shot) {
     [1, 1],
   )
   await page.click('#hunt')
-  assert.ok(await page.locator('.cards button').nth(1).isDisabled())
-  assert.match(await page.locator('.cards button').nth(1).innerText(), /UNLOCKED/)
+  assert.ok(await page.locator('.cards button').nth(1).isEnabled())
+  assert.ok(await page.locator('.cards button').nth(2).isDisabled())
   await shot('unlocked')
+  await page.evaluate(() => {
+    game.renderer.setAnimationLoop(null)
+    window.phases = []
+    game.hunt.subscribe((e) => {
+      if (e.type === 'ON_BOSS_PHASE_ENTER') phases.push(e.phase)
+    })
+  })
+  for (const boss of ['iron', 'magma']) {
+    await click(boss)
+    await click('gear-0')
+    await click('brief')
+    await click('start')
+    await page.evaluate(() => {
+      phases.length = 0
+      game.advance(8)
+    })
+    await render(boss)
+    await page.evaluate(() => {
+      game.input.jump = true
+      for (let n = 0; n < 240 && !game.hunt.fighting; n++) game.advance(1 / 120)
+    })
+    assert.deepEqual(
+      await page.evaluate(() => [
+        game.hunt.time,
+        game.field.heat,
+        game.field.jam,
+        game.sound.theme,
+        game.ai.automatic,
+      ]),
+      [0, 0, 0, boss, true],
+    )
+    await page.evaluate('window.run9=(' + variantPilot.toString() + ')(game);void 0')
+    for (const step of ['approach', 'breach', 'finish']) {
+      console.log(
+        boss,
+        step,
+        await page.evaluate((k) => {
+          run9[k]()
+          return run9.trace.splice(0)
+        }, step),
+      )
+      await render(boss + '-' + step)
+      if (step === 'approach') {
+        const fps = await page.evaluate(async () => {
+          const g = game,
+            start = performance.now()
+          for (let j = 0; j < 36; j++) {
+            g.renderer.render(g.world.scene, g.view.camera)
+            await new Promise(requestAnimationFrame)
+          }
+          return [
+            36000 / (performance.now() - start),
+            g.renderer.info.render.calls,
+            g.renderer.info.render.triangles,
+          ]
+        })
+        console.log(boss, 'stationary WebGL fps, calls, triangles', fps)
+      }
+    }
+    assert.equal(await state(), 'FINAL_STRIKE')
+    assert.deepEqual(await page.evaluate(() => phases), [1, 2, 3, 4, 5])
+    console.log(
+      boss,
+      'final',
+      await page.evaluate(() => [
+        game.hunt.time,
+        game.field.maxHeat,
+        game.field.cooled,
+        game.field.coolant,
+        game.hunt.tainted,
+      ]),
+    )
+    await page.evaluate(() => game.advance(2))
+    console.log(
+      boss,
+      'collapse simulation + WebGL',
+      await page.evaluate(async () => {
+        const g = game,
+          ctx = g.renderer.getContext(),
+          ext = ctx.getExtension('WEBGL_debug_renderer_info')
+        const start = performance.now()
+        for (let n = 0; n < 90; n++) {
+          g.advance(1 / 60)
+          g.rope.update(0.016)
+          g.rig.detail(g.view.camera)
+          g.arena.update(g.hunt.age, 1 - g.titan.fall)
+          g.mission.update(0.016)
+          g.renderer.render(g.world.scene, g.view.camera)
+          await new Promise(requestAnimationFrame)
+        }
+        return [
+          90000 / (performance.now() - start),
+          ext ? ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown',
+          g.renderer.domElement.width,
+          g.renderer.domElement.height,
+        ]
+      }),
+    )
+    await page.evaluate(() => game.advance(18))
+    assert.equal(await state(), 'RESULT_SCREEN')
+    await shot(boss + '-result')
+    assert.ok(await page.evaluate(() => game.hunt.receipt?.record && game.hunt.receipt.unlocked))
+    await click('select')
+  }
+  // Run the 12 isolated drills before reloading. Rendering every scene exercises disposal too.
+  const snapshots = []
+  for (const boss of ['iron', 'magma']) {
+    for (let n = 1; n <= 6; n++) {
+      await page.locator('#campaign summary').click()
+      await click('practice-' + boss + '-' + n)
+      await page.evaluate(() => game.advance(0.52))
+      assert.ok(await page.evaluate(() => game.hunt.tainted && !game.ai.automatic && game.hunt.fighting))
+      if (n === 4)
+        assert.equal(
+          await page.evaluate(() => game.ai.action?.a.id),
+          boss === 'iron' ? 'ENERGY_BEAM' : 'LAVA_ERUPTION',
+        )
+      if (n === 2 && boss === 'magma') {
+        await page.keyboard.press('5')
+        await page.evaluate(() => game.advance(0.08))
+        assert.ok(await page.evaluate(() => game.mission.passed && game.field.coolant === 1))
+      }
+      if (n === 1) {
+        await page.keyboard.down('w')
+        await page.evaluate(() => game.advance(0.3))
+        await page.keyboard.up('w')
+        await page.evaluate(() => game.advance(1.55))
+        assert.ok(await page.evaluate(() => game.mission.passed))
+      }
+      if (n === 5) {
+        const test = await page.evaluate(() => {
+          const g = game,
+            i = g.input,
+            p = g.player
+          const launch = (id) => {
+            const a = g.titan.anchors.find((a) => a.id === id)
+            p.hook.aim.direction.subVectors(a.world, p.hook.aim.origin).normalize()
+            i.fire = true
+            g.advance(id === 'AR-7' ? 0.54 : 0.5)
+            return p.hook.anchor?.id ?? p.hook.message
+          }
+          const first = launch('FIELD-15-16-10')
+          if (g.hunt.boss.id === 'magma') {
+            i.wheel = -6
+            g.advance(0.1)
+          } else {
+            i.wheel = -10
+            g.advance(0.95)
+            i.grab = true
+            g.advance(0.44)
+          }
+          const held = p.climb.current?.id ?? p.hook.anchor?.id
+          if (p.hook.connected) {
+            i.fire = true
+            g.advance(0.18)
+          }
+          const second = launch('AR-7')
+          return [first, held, second]
+        })
+        console.log('Grapple test', boss, test)
+        assert.match(test[0], /^FIELD-/)
+        if (boss === 'iron') assert.equal(test[2], 'AR-7')
+        else {
+          assert.match(test[1], /^FIELD-/)
+          assert.equal(test[2], 'BR-11')
+        }
+      }
+      if (n === 6) await render('drill-' + boss)
+      await page.evaluate(() => {
+        game.change('title')
+        game.renderer.render(game.world.scene, game.view.camera)
+      })
+      snapshots.push(
+        await page.evaluate(() => [
+          game.world.scene.children.length,
+          game.titan.anchors.length,
+          game.player.collision.meshes.length,
+          game.renderer.info.memory.geometries,
+          game.renderer.info.memory.textures,
+        ]),
+      )
+      await page.click('#hunt')
+    }
+  }
+  // The first reactor drill uploads previously unseen shared fragment meshes.
+  console.log('Arena teardown', snapshots[5], snapshots.at(-1))
+  for (const sample of snapshots) assert.deepEqual(sample.slice(0, 3), snapshots[0].slice(0, 3))
+  for (const sample of snapshots.slice(6)) assert.deepEqual(sample, snapshots[5])
+  await page.reload()
+  await page.waitForFunction(() => !!window.game)
+  await page.evaluate(() => game.renderer.setAnimationLoop(null))
+  const save = await page.evaluate(() => game.hunt.records.data)
+  console.log('After reload', save.materials, save.wallet, save.unlocked)
+  assert.deepEqual(save.materials, { guardian: 1, iron: 1, magma: 1 })
+  assert.equal(save.paid.length, 3)
+  assert.ok(save.unlocked.includes('storm'))
+  await page.click('#hunt')
+  assert.ok(await page.locator('.cards button').nth(3).isDisabled())
+  await shot('archive')
+  await click('guardian')
+  await click('brief')
+  await click('start')
+  assert.ok(
+    await page.evaluate(
+      () => !game.rig && !game.field && game.titan.root.scale.x === 1 && game.sound.theme === 'stone',
+    ),
+  )
 }

@@ -25,6 +25,7 @@ export const integrity: Record<string, number> = {
   Hand: 180,
   Wrist: 180,
   Forearm: 280,
+  Vent: 400,
   Elbow: 250,
   Arm: 350,
   Shoulder: 400,

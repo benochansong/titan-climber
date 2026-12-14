@@ -107,7 +107,20 @@ export class IntegrityHUD {
     const z = id && d.zones.get(id)
     let detail = ''
     if (z && (!scan || s.inRange(z))) {
-      const inner = Object.keys(gates).find((k) => gates[k].includes(z.id))
+      const variant = d.boss.model !== 'stone'
+      const inner =
+        variant && z.id === 'Chest Lower'
+          ? undefined
+          : Object.keys(gates).find((k) => gates[k].includes(z.id))
+      const specific: Record<string, string> = variant
+        ? {
+            Shoulder: d.boss.model === 'iron' ? '발생기 · 동측 전력 차단' : '열 조절 기관 · 냉각 후 공격',
+            Forearm: d.boss.model === 'iron' ? '원거리 공격 차단' : '분출구 공급 차단',
+            Chest: '어깨 양쪽 파괴 → 가슴 개방',
+            'Chest Lower': '하단 외피',
+            Back: '후면 통로 개방',
+          }
+        : {}
       const eff = c.last?.partId === z.id ? c.last.weak : 1
       detail =
         z.id.toUpperCase() +
@@ -125,7 +138,7 @@ export class IntegrityHUD {
         (eff * c.w.breakScale).toFixed(2) +
         (z.plate ? '　' + z.dimensions.z.toFixed(2) + ' m' : '')
       if (inner) detail += '\n' + inner + '  ' + Math.ceil(d.get(inner).durability) + '  ' + s.status(inner)
-      detail += '\n' + (effects[z.type] ?? '구조 약화')
+      detail += '\n' + (specific[z.type] ?? effects[z.type] ?? '구조 약화')
     }
     this.detail.textContent = detail
     const danger = [p.climb.current, p.climb.target, p.hook.anchor]

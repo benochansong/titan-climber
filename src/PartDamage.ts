@@ -1,3 +1,4 @@
+import { stone, devices } from './BossConfig'
 import { Matrix4, Vector3, Box3, MathUtils } from 'three'
 import { TitanBodyPart } from './TitanBodyPart'
 import type { TitanController } from './TitanController'
@@ -51,6 +52,8 @@ export function momentum(speed: number, weight: number) {
 export class PartDamage {
   readonly zones = new Map<string, Zone>()
   private recent = new Map<number, Set<string>>()
+  boss = stone
+  blocked = new Set<string>()
   rules = tuning.NORMAL
   onHit?: (z: Zone, hit: Hit, prev: number, h: Impact) => void
   constructor(
@@ -103,14 +106,29 @@ export class PartDamage {
   reset(level: Difficulty = 'NORMAL') {
     this.rules = tuning[level]
     this.recent.clear()
-    for (const z of this.zones.values()) z.reset(this.rules)
+    this.blocked.clear()
+    for (const z of this.zones.values()) {
+      z.reset(this.rules)
+      z.titanId = this.boss.id
+      const hp = this.boss.hp[z.type]
+      if (hp) z.max = z.durability = Math.round(hp * this.rules.hp)
+    }
   }
-  open(id: string) {
+  open(id: string): boolean {
+    if (this.boss !== stone) {
+      if (id === 'Chest') return devices.every((n) => this.get(n).detached)
+      if (id === 'Primary') return this.open('Chest') && this.get('Chest').detached
+      if (id === 'Head') return this.get('Primary').detached
+    }
     return !gates[id] || gates[id].every((k) => this.get(k).detached)
   }
   zone(h: Impact) {
     const l = h.local,
-      id = h.panel ?? locate(h.part.name, l),
+      id =
+        h.panel ??
+        (this.boss.model === 'magma' && h.part.name.endsWith('Shoulder') && l.z < 0 && l.y > 1.1
+          ? h.part.name.slice(0, 2) + 'Vent'
+          : locate(h.part.name, l)),
       z = this.get(id)
     // A contact saved before detachment (e.g. planted charge) cannot migrate through a plate.
     if (h.panel || !z.detached) return z
@@ -132,6 +150,7 @@ export class PartDamage {
   surface(h: Impact, _opening: boolean): Surface {
     const z = this.zone(h)
     if (z.id === 'Final') return 'HEAD_CORE'
+    if (this.boss !== stone && devices.includes(z.id)) return 'ENERGY_CONDUIT'
     if (z.core) return 'EXPOSED_CORE'
     if (z.id === 'Conduit') return 'ENERGY_CONDUIT'
     if (z.level > 0) return 'CRACKED_SURFACE'
@@ -178,6 +197,17 @@ export class PartDamage {
     }
     return out
   }
+  private bonus(z: Zone, s: Strike) {
+    if (this.boss === stone) return 1
+    const table = this.boss.efficiency
+    if (s.weapon === 'RIFLE' && (z.core || devices.includes(z.id))) return table.RIFLE
+    if (s.weapon === 'PISTOL' && (devices.includes(z.id) || z.type === 'Forearm')) return table.PISTOL
+    if (s.weapon === 'BOMB' && z.plate) return table.BOMB
+    if (s.weapon === 'HAMMER' && z.plate) return table.HAMMER
+    if (s.weapon === 'SPEAR') return s.technique === 'THUNDER_DIVE' ? table.SPEAR : 1.3
+    if (s.weapon === 'BLADE' && (z.level || this.boss.model === 'magma')) return table.BLADE
+    return 1
+  }
   resolve(
     s: Strike,
     h: Impact,
@@ -189,6 +219,7 @@ export class PartDamage {
   ): Hit | undefined {
     const z = this.zone(h)
     if (
+      this.blocked.has(z.id) ||
       !z.attackable ||
       z.durability <= 0 ||
       !this.open(z.id) ||
@@ -224,6 +255,7 @@ export class PartDamage {
       precision *
       (opening && (z.core || z.plate) ? 1.25 : 1) *
       ((z.level || z.core) && s.weapon === 'BLADE' ? 1.25 : z.level && s.weapon === 'SPEAR' ? 1.18 : 1) *
+      this.bonus(z, s) *
       z.factor *
       (z.modifiers[s.weapon] ?? 1) *
       (1 - z.defense) *

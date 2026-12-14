@@ -73,11 +73,12 @@ export class BossEncounterSystem {
   constructor(
     readonly c: CombatSystem,
     readonly records = new HuntRecords(),
-    readonly boss: BossDefinition = stone,
+    public boss: BossDefinition = stone,
   ) {
     c.destruction.subscribe((e) => {
       if (!this.fighting) return
       if (e.weapon === 'TEST') this.tainted = true
+      if (this.boss !== stone && e.type === 'ON_FINAL_CORE_UNLOCKED') this.emit('FINAL_CORE_UNLOCKED')
       if (e.type === 'ON_ARMOR_DESTROYED') this.rage(9)
       if (e.type === 'ON_JOINT_DISABLED') this.rage(15)
       if (e.type === 'ON_CORE_DESTROYED') this.rage(18)
@@ -194,12 +195,13 @@ export class BossEncounterSystem {
     if (this.phase > 1) this.emit('BOSS_PHASE_CHANGED')
     this.emit('BOSS_PHASE_ENTER')
     if (this.phase === 3) {
-      this.emit('PRIMARY_CORE_DESTROYED')
+      if (this.boss === stone) this.emit('PRIMARY_CORE_DESTROYED')
       this.anger = 10
       this.rage(Math.max(0, 70 - this.pressure.rage))
     }
     if (this.phase === 4) {
-      this.emit('FINAL_CORE_UNLOCKED')
+      if (this.boss !== stone) this.emit('PRIMARY_CORE_DESTROYED')
+      if (this.boss === stone && this.c.damage.open('Final')) this.emit('FINAL_CORE_UNLOCKED')
       this.emit('FINAL_BATTLE_START')
       this.rage(Math.max(0, 90 - this.pressure.rage))
     }

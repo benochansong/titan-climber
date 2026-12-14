@@ -1,3 +1,7 @@
+import { Battlefield } from './Battlefield'
+import { BossField } from './BossField'
+import { BossRig } from './BossRig'
+import { stone } from './BossConfig'
 import { BossEncounterSystem } from './BossEncounter'
 import { HuntStage } from './HuntStage'
 import { HuntUI } from './HuntUI'
@@ -59,6 +63,8 @@ export class GameEngine {
     () => this.mode === 'play',
     () => (this.combat.menu ? this.armory(false) : this.change('pause')),
     (k) => {
+      if (this.hunt.fighting && k === 'Enter') this.mission.nextLesson()
+      if (this.hunt.active && this.hunt.fighting && k === 'Digit5') this.field?.use()
       if (this.hunt.active) {
         if (k === 'F3' && this.debug) this.hunt.tainted = true
         if (!this.hunt.fighting) return
@@ -110,6 +116,9 @@ export class GameEngine {
   debug: DebugManager | null = import.meta.env.DEV
     ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai, this.combat)
     : null
+  rig?: BossRig
+  arena?: Battlefield
+  field?: BossField
   hunt = new BossEncounterSystem(this.combat)
   stage = new HuntStage(this)
   mission = new HuntUI(this)
@@ -159,7 +168,8 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     const resize = () => {
-      this.renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
+      const q = (el('quality') as HTMLSelectElement).value
+      this.renderer.setPixelRatio(Math.min(q === 'LOW' ? 0.75 : q === 'MEDIUM' ? 1 : 1.5, devicePixelRatio))
       this.renderer.setSize(innerWidth, innerHeight, false)
       this.view.camera.aspect = innerWidth / innerHeight
       this.view.camera.updateProjectionMatrix()
@@ -186,7 +196,17 @@ export class GameEngine {
     if (mode === 'play' && !restart) this.hunt.resume()
     if (mode === 'title' || restart) {
       this.stage.reset()
+      this.field?.dispose()
+      this.field = undefined
+      this.arena?.dispose()
+      this.arena = undefined
+      this.rig?.dispose()
+      this.rig = undefined
+      this.player.climb.detach()
       this.hunt.close()
+      this.hunt.boss = this.combat.damage.boss = mission ? this.mission.selected : stone
+      this.sound.theme = this.hunt.boss.model
+      el('bossName').textContent = this.hunt.boss.name
       this.view.threat = 0
     }
     if (mode === 'play') this.mission.persist()
@@ -221,8 +241,16 @@ export class GameEngine {
       this.titan.showcase(false)
       this.sound.reset()
       this.world.reset()
+      if (mission) {
+        if (this.hunt.boss !== stone) {
+          this.rig = new BossRig(this.combat.damage)
+          this.field = new BossField(this.hunt, this.world.scene)
+        }
+        this.arena = new Battlefield(this)
+      }
       this.titan.reset()
       this.player.reset()
+      this.player.position.x *= this.titan.root.scale.x
       this.player.model.root.visible = true
       this.view.reset(this.player)
       const lesson = (el('training') as HTMLSelectElement).selectedIndex
@@ -234,13 +262,18 @@ export class GameEngine {
       if (mission) {
         this.combat.equip(this.mission.weapon)
         this.hunt.begin(retry)
+        if (this.mission.lesson) this.mission.train()
       }
       this.combatHUD.update()
       this.rope.update(0)
     }
     this.view.reduced = (el('reduce') as HTMLInputElement).checked
+    const quality = (el('quality') as HTMLSelectElement).value
+    this.renderer.shadowMap.enabled = quality !== 'LOW'
+    const ratio = Math.min(quality === 'LOW' ? 0.75 : quality === 'MEDIUM' ? 1 : 1.5, devicePixelRatio)
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio)
     this.combatFX.reduced = this.view.reduced
-    this.ai.automatic = !this.practice.lesson
+    this.ai.automatic = !this.practice.lesson && !(this.hunt.active && this.mission.lesson)
     this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
     this.view.dynamic = Number((el('dynamic') as HTMLInputElement).value)
     this.sound.enabled = (el('audio') as HTMLInputElement).checked
@@ -298,6 +331,12 @@ export class GameEngine {
       if (this.debug?.infinite) this.player.grip.value = 100
       this.drills.step(this.player, this.input.jump)
       this.practice.step(this.step)
+      if (this.field) {
+        this.field.step(this.step)
+        if (this.field.jam && !this.player.hook.connected) this.input.fire = false
+        if (this.field.warning.includes('WARNING') || this.field.warning.includes('HEATING'))
+          this.sound.alarm()
+      }
       this.combat.before(this.step, this.input)
       this.player.update(this.step, this.input, this.view.yaw)
       this.combat.after(this.step)
@@ -309,7 +348,13 @@ export class GameEngine {
       this.input.consume()
       this.world.update(this.step)
       if (this.hunt.active) {
+        if (this.field) {
+          const f = this.field
+          this.hunt.tally.mastery = f.avoided * 0.4 + (f.cooled > 2 ? 0.5 : 0) + (f.exposed < 3 ? 0.7 : 0)
+        }
         this.hunt.resolve(this.step)
+        if (this.hunt.phase === 5) this.field?.stop()
+        if (this.mission.lesson) this.mission.check()
         if (this.hunt.state === 'GAME_OVER') {
           this.mission.finish()
           break
@@ -353,6 +398,12 @@ export class GameEngine {
         el('lesson').textContent = this.practice.label || this.drills.label
         if (!this.hunt.active || this.hunt.fighting || this.hunt.state === 'ESCAPE_SEQUENCE')
           this.sound.tick(dt, this.player)
+        this.rig?.detail(this.view.camera)
+        this.field?.draw()
+        this.arena?.update(
+          this.hunt.fighting ? this.hunt.time : this.hunt.age,
+          this.hunt.state === 'BOSS_INTRO' ? Math.min(1, this.hunt.age / 6) : 1 - this.titan.fall,
+        )
         this.mission.update(dt)
       }
       this.debug?.update(ms)

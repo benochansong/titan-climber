@@ -107,7 +107,9 @@ export class HUDManager {
       'MAX ' +
         s.score.peak.toFixed(1) +
         ' M   /   ' +
-        (a?.rest && a.part.name === 'Head' ? 100 : Math.min(100, Math.round((p.height / 28.35) * 100))) +
+        (a?.rest && a.part.name === 'Head' && a.local.y > 2
+          ? 100
+          : Math.min(100, Math.round((p.height / (28.35 * (ai?.titan.root.scale.y ?? 1))) * 100))) +
         '%',
     )
     text('state', p.state.replaceAll('_', ' '))

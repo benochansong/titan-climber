@@ -112,7 +112,7 @@ export class TitanAIController {
     return this.selector.body
   }
   get power() {
-    return this.strength * (this.action ? this.body.force(this.action.a.id, this.action.choice.side) : 1)
+    return this.strength * (this.action ? this.body.force(this.action.a.motion, this.action.choice.side) : 1)
   }
   get level() {
     return this.player.survival.difficulty
@@ -197,7 +197,7 @@ export class TitanAIController {
       this.titan,
       r,
     )
-    if (a.id === 'RAMPAGE_CHARGE') this.action.end.lerp(this.action.origin, 1 - this.body.travel)
+    if (a.motion === 'RAMPAGE_CHARGE') this.action.end.lerp(this.action.origin, 1 - this.body.travel)
     this.emit('ON_ATTACK_SELECTED')
     this.state = 'TELEGRAPH'
     this.emit('ON_ATTACK_TELEGRAPH')
@@ -356,7 +356,8 @@ export class TitanAIController {
       this.fatigue - dt * (this.state === 'EXHAUSTED' ? 22 : this.action?.done ? 3 : 1.1),
     )
     if (this.time >= this.poll) {
-      this.poll = this.time + 0.15
+      this.poll =
+        this.time + (this.titan.variant === 'iron' ? 0.12 : this.titan.variant === 'magma' ? 0.17 : 0.15)
       this.sense.sample(this.time, this.titan, this.player, this.terrain)
       this.decide()
     }

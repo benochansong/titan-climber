@@ -123,7 +123,11 @@ export class BehaviorSelector {
   evaluate(a: Attack, r: Reading, t: TitanController, forced = false): Choice | undefined {
     let side = r.side
     if (!this.body.allowed(a.id, side)) {
-      if (!arms.has(a.id) || !this.body.allowed(a.id, -side)) return
+      if (
+        (!arms.has(a.motion) && !['salvo', 'eruption', 'pulse'].includes(a.effect)) ||
+        !this.body.allowed(a.id, -side)
+      )
+        return
       side *= -1
     }
     const target = this.joint(a, r, side)
@@ -168,7 +172,7 @@ export class BehaviorSelector {
           )
         : undefined
     if (a.kind === 'terrain' && !plan) return
-    if (a.id === 'RAMPAGE_CHARGE') {
+    if (a.motion === 'RAMPAGE_CHARGE') {
       const end = t.root.position
         .clone()
         .addScaledVector(new Vector3(0, 0, 1).applyAxisAngle(up, t.root.rotation.y), a.travel!)
@@ -221,8 +225,12 @@ export class BehaviorSelector {
         ['LAST_GUARDIAN', 'SWEEPING_HAND', 'HEAD_THRASH', 'BODY_SHAKE'].includes(a.id)
       )
         c.score += body.guard * 28 * this.pressure.guard
-      if (body.knees === 2 && arms.has(a.id)) c.score += 18
-      c.score *= 0.5 + 0.5 * body.force(a.id, c.side)
+      if (body.knees === 2 && arms.has(a.motion)) c.score += 18
+      c.score *= 0.5 + 0.5 * body.force(a.motion, c.side)
+      if (this.pressure.phase && a.effect !== 'impact') {
+        if (r.part.endsWith('Shoulder') && ['spark', 'hot', 'eruption'].includes(a.effect)) c.score += 20
+        if (r.rest && a.effect === 'beam') c.score += 12
+      }
       const learned = sense.bias(a, r) * rules.learn
       const repeat = this.recent.indexOf(a.id)
       c.score += learned + (repeat < 0 ? 0 : -36 / repeat) + (follow === a.id ? 46 : 0)

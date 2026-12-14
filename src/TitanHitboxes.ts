@@ -37,7 +37,7 @@ export class TitanHitboxes {
   }
   private hazard(x: Action, p: Vector3) {
     const time = -x.remaining
-    if (x.a.id === 'COLLAPSING_TITAN') {
+    if (x.a.motion === 'COLLAPSING_TITAN') {
       let hit = false
       for (const [i, r] of this.rocks.entries()) {
         const age = time - i * 0.06
@@ -77,20 +77,23 @@ export class TitanHitboxes {
       b = ai.titan.sides[x.choice.side === 1 ? 1 : 0],
       a = x.a,
       v = x.activeTime
+    if (a.effect !== 'impact') return false
     let touch = false
-    if (a.id === 'ARM_WHIP' && x.progress > 0.13 && x.progress < 0.91) {
+    if (a.motion === 'ARM_WHIP' && x.progress > 0.13 && x.progress < 0.91) {
       for (const segment of [b.arm, b.fore, b.hand])
         for (const y of segment === b.hand ? [-1, -2.1] : [-0.65, -2.3, -4]) {
           if (this.sphere(segment, y, 0, a.radius, p)) touch = true
         }
     }
     if (
-      (a.id === 'TITAN_FIST' && Math.abs(x.remaining) < 0.2) ||
-      ((a.id === 'SWEEPING_HAND' || a.id === 'LAST_GUARDIAN') && x.progress > 0.13 && x.progress < 0.88)
+      (a.motion === 'TITAN_FIST' && Math.abs(x.remaining) < 0.2) ||
+      ((a.motion === 'SWEEPING_HAND' || a.motion === 'LAST_GUARDIAN') &&
+        x.progress > 0.13 &&
+        x.progress < 0.88)
     ) {
       touch = this.sphere(b.hand, -1.55, 0.43, a.radius, p)
     }
-    if (a.id === 'RAMPAGE_CHARGE' && v > 0.08 && x.remaining > -0.09 && !ai.player.climb.active) {
+    if (a.motion === 'RAMPAGE_CHARGE' && v > 0.08 && x.remaining > -0.09 && !ai.player.climb.active) {
       for (const side of ai.titan.sides) {
         for (const j of [side.foot, side.knee, side.thigh]) {
           if (this.sphere(j, j === side.foot ? 0 : -1, j === side.foot ? 1.5 : 0, 2.3, p)) touch = true
@@ -101,7 +104,7 @@ export class TitanHitboxes {
       }
     }
     if (!x.struck) return touch
-    if (a.id === 'CORE_SURGE' && -x.remaining < 0.22)
+    if (a.motion === 'CORE_SURGE' && -x.remaining < 0.22)
       touch = this.sphere(ai.titan.head, 3.12, 2.74, a.radius, p)
     if (a.kind === 'quake') {
       const prev = this.radius
@@ -124,7 +127,7 @@ export class TitanHitboxes {
     const p = ai.player,
       a = p.climb.current ?? p.climb.target,
       w = ai.titan.wave,
-      id = x.a.id
+      id = x.a.motion
     if (!a || !x.a.shock || w.impulse) return
     if (
       !direct &&
@@ -146,7 +149,7 @@ export class TitanHitboxes {
       scale *
       (0.84 + 0.36 * Math.min(1, a.acceleration.length() / 85))
     w.impulse = {
-      id,
+      id: x.a.id,
       serial: x.serial,
       time: ai.time,
       position: a.world.clone(),
@@ -187,7 +190,7 @@ export class TitanHitboxes {
     const b = t.sides[x.choice.side === 1 ? 1 : 0]
     const part = t.parts.find((j) => j.name === x.choice.joint) ?? t.torso
     x.center.copy(part.motion.position)
-    if (x.a.joint === 'Hand' || x.a.id === 'ARM_WHIP')
+    if (x.a.joint === 'Hand' || x.a.motion === 'ARM_WHIP')
       x.center.set(0, -1.55, 0.43).applyMatrix4(b.hand.matrixWorld)
     if (x.a.travel) {
       for (const o of ai.terrain.objects)
@@ -218,7 +221,13 @@ export class TitanHitboxes {
         ai.recentImpact = ai.time
         ai.pressure = Math.min(100, ai.pressure + 22)
         p.survival.damage(
-          x.a.damage * ai.selector.pressure.damage * p.survival.rules.damage * ai.power,
+          x.a.damage *
+            ai.selector.pressure.damage *
+            Math.min(
+              1.65,
+              p.survival.rules.damage * (t.variant === 'iron' ? 1.15 : t.variant === 'magma' ? 1.25 : 1),
+            ) *
+            ai.power,
           x.choice.plan ? 'CRUSH_DAMAGE' : 'TITAN_ATTACK_DAMAGE',
         )
         if (!p.climb.active) {

@@ -26,6 +26,8 @@ export class ClimbAnchor {
   readonly acceleration = new Vector3()
   readonly previous = new Vector3()
   readonly holds: Vector3[]
+  terrain = ''
+  inactivePower = false
   damage = 0
   owner = ''
   active = true
@@ -46,6 +48,9 @@ export class ClimbAnchor {
     return !!this.owner || this.surface === 'broken'
   }
   get profile() {
+    if (this.terrain === 'METAL ARMOR') return { cost: 1.1, speed: 0.96, stability: 0.85 }
+    if (this.terrain === 'EXPOSED FRAME') return { cost: 0.75, speed: 1.18, stability: 1 }
+    if (this.terrain === 'MAGNETIC ANCHOR') return { cost: 0.9, speed: 1.1, stability: 1.4 }
     return this.damage >= 2 ? surfaces.broken : surfaces[this.surface]
   }
   get difficulty() {

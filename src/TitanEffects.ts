@@ -84,7 +84,7 @@ export class TitanEffects {
       this.trailCount = this.trail.count = 0
       this.clock = 0
     }
-    const surge = x.a.id === 'CORE_SURGE',
+    const surge = x.a.motion === 'CORE_SURGE',
       rain = x.a.id === 'COLLAPSING_TITAN'
     this.pulse.visible = surge || rain
     if (this.pulse.visible) {
@@ -103,7 +103,7 @@ export class TitanEffects {
         mesh.scale.setScalar(h.radius)
       }
     }
-    this.marker.visible = !x.struck && (wave || x.a.id === 'TITAN_FIST')
+    this.marker.visible = !x.struck && (wave || x.a.motion === 'TITAN_FIST')
     if (this.marker.visible) {
       this.marker.scale.setScalar(wave ? 2.35 : x.a.radius)
       this.marker.position.copy(wave ? x.center : x.aim).setY(0.117)
@@ -111,7 +111,7 @@ export class TitanEffects {
     this.hazard.visible = h.zone > 0
     this.hazard.position.copy(h.danger).setY(0.12)
     this.hazard.scale.setScalar(h.zone)
-    this.track.visible = x.a.id === 'RAMPAGE_CHARGE' && !x.struck
+    this.track.visible = x.a.motion === 'RAMPAGE_CHARGE' && !x.struck
     this.track.position.copy(x.origin).lerp(x.end, 0.57).setY(0.09)
     this.track.rotation.set(-Math.PI / 2, x.yaw, 0, 'YXZ')
     let n = 0

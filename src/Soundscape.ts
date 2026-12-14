@@ -9,6 +9,14 @@ export class Soundscape {
   private pulse = 0
   private breath = 0
   private wind?: GainNode
+  theme = 'stone'
+  private warn = 0
+  alarm() {
+    if (this.ctx && this.warn < this.ctx.currentTime) {
+      this.sound(this.theme === 'iron' ? 1080 : 360, 0.22, 0.62)
+      this.warn = this.ctx.currentTime + 0.45
+    }
+  }
   enabled = true
   play() {
     if (!this.ctx) {
@@ -41,6 +49,13 @@ export class Soundscape {
     this.beat = 60 / Math.max(65, this.tempo)
     const n = this.bar++ % 8,
       g = warning ? 0.13 : 0.48
+    if (this.theme === 'iron') {
+      this.sound(n % 2 ? 440 : 220, 0.23, g * 0.55)
+      this.sound(1550, 0.19, g * 0.46, true, this.beat * 0.25)
+    } else if (this.theme === 'magma') {
+      this.sound(54, 0.84, g * 1.3)
+      this.sound(320, 0.59, g * 0.6, true)
+    }
     this.sound(n % 2 ? 105 : 72, 0.43, g)
     this.sound(260, 0.22, g * 0.5, true)
     this.sound([110, 165, 147, 130, 110, 165, 196, 147][n], 1.22, g * 0.34)
@@ -53,7 +68,7 @@ export class Soundscape {
     notes.forEach((hz, i) => this.sound(hz, 1.22, 0.48, false, i * 0.165))
   }
   reset() {
-    this.beat = this.bar = this.tempo = 0
+    this.motor = this.warn = this.beat = this.bar = this.tempo = 0
     for (const src of this.voices) src.stop()
     this.voices.clear()
     this.pulse = this.breath = 0
@@ -178,12 +193,23 @@ export class Soundscape {
     }
   }
   step(distance: number) {
+    const gain = 1 / (1 + distance * 0.055)
+    if (this.theme === 'iron') {
+      this.sound(1220, 0.37, 0.54 * gain, true)
+      this.sound(184, 0.18, 0.74 * gain, false, 0.12)
+    }
+    if (this.theme === 'magma') {
+      this.sound(48, 1.15, gain)
+      this.sound(550, 0.78, 0.4 * gain, true, 0.1)
+    }
     this.sound(67, 0.55, 0.7 / (1 + distance * 0.055))
     this.sound(240, 0.38, 0.72 / (1 + distance * 0.055), true)
   }
   titan(e: import('./TitanAIConfig').TitanEvent, cue: string, distance: number) {
     const vol = 1 / (1 + distance * 0.036)
     if (e === 'ON_ATTACK_TELEGRAPH') {
+      if (this.theme === 'iron') this.sound(970, 0.22, vol * 0.46, false, 0.12)
+      if (this.theme === 'magma') this.sound(72, 0.97, vol * 0.6)
       this.sound(380, 0.34, vol * 0.39)
       this.sound(210, 1.2, vol, true)
     } else if (e === 'ON_ATTACK_START') {

@@ -116,6 +116,7 @@ export class HuntStage {
     world.scene.add(this.burst, this.fragments, this.beacon)
     hunt.subscribe(({ type, phase }) => {
       if (type === 'ON_BOSS_INTRO_END') {
+        this.reveal()
         titan.kneel = 0
         titan.update(0, undefined, g.ai)
         this.light(1)
@@ -160,6 +161,7 @@ export class HuntStage {
     })
   }
   private light(power: number) {
+    this.g.rig?.light(power, (n) => this.g.field?.brightness(n) ?? 0.5)
     for (const m of this.lamps) {
       if (m instanceof T.SpriteMaterial) m.opacity = Math.min(1, power)
       else m.color.setScalar(power)
@@ -227,6 +229,13 @@ export class HuntStage {
     let safe = false
     switch (h.state) {
       case 'BOSS_INTRO': {
+        if (t.variant !== 'stone' && !this.hidden.size) {
+          for (const o of this.g.terrain.objects)
+            if (o.pos.z > 10) {
+              this.hidden.add(o.mesh)
+              o.mesh.visible = false
+            }
+        }
         const time = u / h.boss.intro
         const zoom = view.reduced ? 1 : smooth(time, 0.06, 0.74)
         t.kneel = 1 - smooth(time, 0.22, 0.75)
@@ -234,10 +243,27 @@ export class HuntStage {
         this.light(smooth(time, 0.12, 0.47) + Math.sin(Math.PI * smooth(time, 0.55, 0.92)) * 0.8)
         this.dust(u - 2, dt)
         this.dust(u - 6.8, dt)
-        cam.position.set(4 - 5 * zoom, 2.2 + 4 * zoom, 29 + 6 * zoom)
+        const size = h.boss.height / 30
+        cam.position.set(4 - 5 * zoom, (2.2 + 4 * zoom) * size, (29 + 6 * zoom) * size)
+        if (!view.reduced && t.variant === 'iron') {
+          cam.position.x -= 11 * (1 - zoom)
+          cam.position.y += 25 * (1 - zoom)
+        }
+        if (t.variant === 'magma') {
+          cam.position.x += 9 * (1 - zoom)
+          t.root.position.y = -13 * (1 - smooth(time, 0.1, 0.52))
+          t.root.updateMatrixWorld(true)
+        }
+        if (t.variant !== 'stone' && u > 1 && u < 6 && Math.floor(u * 8) !== Math.floor((u - dt) * 8)) {
+          const part =
+            t.variant === 'iron'
+              ? t.sides[Math.floor(u * 8) % 2].shoulder
+              : t.sides[Math.floor(u * 8) % 2].foot
+          world.burst(part.motion.position, false)
+        }
         if (!view.reduced)
           cam.position.y += Math.sin(u * 39) * view.shakeScale * 0.08 * Math.sin(Math.PI * time)
-        cam.lookAt(1 - zoom, 6 + 9 * zoom, 0)
+        cam.lookAt(1 - zoom, (6 + 9 * zoom) * size, 0)
         break
       }
       case 'FINAL_STRIKE':
@@ -249,7 +275,9 @@ export class HuntStage {
       case 'ESCAPE_SEQUENCE': {
         const time = u / h.boss.collapse
         t.kneel = smooth(time, 0, 0.38)
-        t.fall = smooth(time, 0.34, 0.87)
+        t.fall = smooth(time, t.variant === 'iron' ? 0.44 : 0.34, t.variant === 'magma' ? 0.79 : 0.87)
+        if (t.variant !== 'stone' && time < 0.8 && Math.floor(u * 10) !== Math.floor((u - dt) * 10))
+          world.burst(t.variant === 'iron' ? t.chest.motion.position : t.head.motion.position, false)
         t.update(dt, undefined, ai)
         this.light(1 - smooth(time, 0.09, 0.79))
         this.dust(u - 3, dt)
@@ -266,7 +294,8 @@ export class HuntStage {
             !p.hook.connected &&
             p.height < 0.08 &&
             (Math.abs(v.x) > 8 || v.z > 21 || v.z < -5)) ||
-          p.climb.current?.titanId === 'ruins'
+          p.climb.current?.titanId === 'ruins' ||
+          p.climb.current?.titanId === 'field'
         break
       }
       case 'VICTORY': {

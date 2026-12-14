@@ -1,3 +1,5 @@
+import { patterns } from './BossPatterns'
+const moves = new Map<string, string>(patterns.map((p) => [p[0], p[2]]))
 import type { PartDamage } from './PartDamage'
 import type { AttackId } from './TitanAIConfig'
 export const arms = new Set<AttackId>([
@@ -10,6 +12,7 @@ export const arms = new Set<AttackId>([
 const legs = new Set<AttackId>(['LEG_SHAKE', 'STONE_STOMP', 'EARTH_SHATTER'])
 const energy = new Set<AttackId>(['EARTH_SHATTER', 'GRAPPLE_BREAKER'])
 export class TitanFunction {
+  disabled = new Set<string>()
   walk = 1
   turn = 1
   travel = 1
@@ -37,6 +40,8 @@ export class TitanFunction {
     return this.limbs[side > 0 ? 1 : 0]
   }
   update(d: PartDamage, time: number) {
+    this.disabled.clear()
+    if (d.boss.model !== 'stone') for (const z of d.zones.values()) if (!z.durability) this.disabled.add(z.id)
     const harm = (id: string) => [0, 0.08, 0.35, 0.7, 1][d.get(id).level]
     const prev = this.knees
     let feet = 0,
@@ -79,6 +84,18 @@ export class TitanFunction {
     for (const b of this.limbs) b.drop += (b.arm - b.drop) * (1 - Math.exp(-3 * dt))
   }
   allowed(id: AttackId, s: number) {
+    const side = s === 1 ? 'R ' : 'L '
+    if ((id === 'PLASMA_BURST' || id === 'MISSILE_BARRAGE') && this.disabled.has(side + 'Forearm'))
+      return false
+    if (id === 'OVERHEAT_VENT' && this.disabled.has('Back')) return false
+    if (id === 'LAVA_ERUPTION' && (this.disabled.has(side + 'Forearm') || this.disabled.has(side + 'Vent')))
+      return false
+    if (
+      !this.power &&
+      ['CORE_FLARE', 'REACTOR_OVERLOAD', 'FULL_BODY_ELECTRIFY', 'ENERGY_BEAM', 'GRAPPLE_JAMMER'].includes(id)
+    )
+      return false
+    id = (moves.get(id) ?? id) as AttackId
     const b = this.limb(s)
     if (arms.has(id))
       return (

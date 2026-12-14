@@ -1,3 +1,4 @@
+import { patterns, weights, type SpecialId, type Effect } from './BossPatterns'
 import type { Difficulty } from './SurvivalConfig'
 export const behavior = {
   NOVICE: {
@@ -310,16 +311,17 @@ export const finalPatterns = {
     chain: true,
   },
 } satisfies Record<string, Setup>
-export type AttackId = keyof typeof guardian | keyof typeof finalPatterns
-export const ids = Object.keys(guardian) as AttackId[]
-function defineAttack(id: AttackId) {
+type Original = keyof typeof guardian | keyof typeof finalPatterns
+export type AttackId = Original | SpecialId
+export const ids = Object.keys(guardian) as Original[]
+function defineAttack(id: Original) {
   const a: Setup = { ...guardian, ...finalPatterns }[id]
   const [warning, duration, impact, recovery, cooldown] = a.time,
     [damage, shock, grip, tension] = a.effect,
     [range, min, max, radius, facing] = a.area
   return {
     ...a,
-    id,
+    id: id as AttackId,
     warning,
     duration,
     impact,
@@ -335,12 +337,48 @@ function defineAttack(id: AttackId) {
     radius,
     facing,
     heavy: recovery >= 3.5,
-    animation: id,
+    motion: id,
+    effect: 'impact' as Effect,
+    animation: id as AttackId,
     difficulty: behavior,
   }
 }
 export const attacks = ids.map(defineAttack)
-export const missionAttacks = [...attacks, ...(Object.keys(finalPatterns) as AttackId[]).map(defineAttack)]
+const special = patterns.map(([id, name, motion, effect, warning, damage, hint], n) => {
+  const a = defineAttack(motion)
+  const physical = effect === 'impact'
+  return {
+    ...a,
+    id,
+    name,
+    effect,
+    warning,
+    damage,
+    hint,
+    animation: id,
+    targets: physical ? a.targets : weights(effect),
+    kind: physical ? a.kind : ('defense' as const),
+    min: 0,
+    max: 65,
+    range: physical ? a.range * 1.6 : 53,
+    facing: physical ? a.facing : -1,
+    radius: physical ? a.radius * 1.18 : 4,
+    travel: physical || effect === 'trail' ? a.travel : undefined,
+    shock: physical ? a.shock : effect === 'push' ? 25 : 0,
+    grip: physical ? a.grip : 0,
+    tension: physical ? a.tension : effect === 'jam' ? 0.48 : 0,
+    duration: physical ? a.duration : 2.8,
+    impact: physical ? a.impact : 0.26,
+    cooldown: 10 + (n % 6),
+    recovery: 2.65 + (n % 4) * 0.32,
+    heavy: n % 4 === 3,
+  }
+})
+export const missionAttacks = [
+  ...attacks,
+  ...(Object.keys(finalPatterns) as Original[]).map(defineAttack),
+  ...special,
+]
 export type Attack = (typeof attacks)[number]
 export const combos: AttackId[][] = [
   ['LAST_GUARDIAN', 'DESPERATE_SHAKE'],
