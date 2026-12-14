@@ -34,7 +34,7 @@ export class HuntStage {
   private target = new T.Vector3()
   private focus = new T.Vector3()
   private ray = new T.Ray()
-  private hidden = new Set<T.Mesh>()
+  private hidden = new Set<T.Object3D>()
   private reveal() {
     for (const m of this.hidden) m.visible = true
     this.hidden.clear()
@@ -44,18 +44,45 @@ export class HuntStage {
     const cam = view.camera,
       mid = this.target.copy(titan.pelvis.motion.position).lerp(titan.head.motion.position, 0.5)
     const span = Math.max(18, mid.distanceTo(player.position))
-    mid.lerp(player.position, 0.44)
-    cam.position
-      .set(0.74, 0.66, 0.88)
-      .applyAxisAngle(up, ai.yaw)
-      .multiplyScalar((span + 7) * scale)
-      .add(mid)
+    const stone = titan.variant === 'stone'
+    if (stone) {
+      // Keep both subjects in profile. The old pullback could cross the
+      // perimeter and put the camera inside the mountain ring.
+      const side = this.focus.subVectors(player.position, mid).cross(up)
+      if (side.lengthSq() < 1) side.set(0, 0, 1).applyAxisAngle(up, ai.yaw)
+      mid.lerp(player.position, 0.34)
+      cam.position
+        .copy(side)
+        .setLength(Math.min(26, (span + 5) * scale))
+        .add(mid)
+      cam.position.y = 0
+      cam.position.clampLength(0, 30)
+      cam.position.y = mid.y + (span * 0.74 + 6) * scale
+    } else {
+      mid.lerp(player.position, 0.44)
+      cam.position
+        .set(0.74, 0.66, 0.88)
+        .applyAxisAngle(up, ai.yaw)
+        .multiplyScalar((span + 7) * scale)
+        .add(mid)
+    }
     cam.lookAt(mid)
     cam.fov = 56
     cam.updateProjectionMatrix()
     this.reveal()
     for (const p of [mid, player.position, titan.head.motion.position, titan.pelvis.motion.position]) {
       this.ray.set(cam.position, this.focus.subVectors(p, cam.position).normalize())
+      if (stone)
+        for (const site of this.g.visual.land?.structures ?? []) {
+          if (
+            site.root.visible &&
+            this.ray.intersectBox(site.bounds, this.focus) &&
+            cam.position.distanceToSquared(this.focus) < cam.position.distanceToSquared(p)
+          ) {
+            site.root.visible = false
+            this.hidden.add(site.root)
+          }
+        }
       for (const o of terrain.objects) {
         if (
           this.ray.intersectBox(o.bounds, this.focus) &&

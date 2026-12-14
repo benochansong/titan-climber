@@ -1,3 +1,4 @@
+import { indexWall } from './WallRaycast'
 import * as T from 'three'
 import { randomSource, Sculpt, type XYZ } from './art'
 
@@ -126,6 +127,7 @@ export class SceneManager {
     this.groundDetail = floor.geometry
     floor.castShadow = false
     for (const m of [floor, ground, dome]) m.userData.ancient = true
+    const ends: number[] = []
     for (let i = 0; i < 40; i++) {
       const t = (i * Math.PI) / 20,
         x = Math.sin(t) * 41,
@@ -153,8 +155,10 @@ export class SceneManager {
           [rand() * 4, rand() * 4, rand() * 4],
           [rand(), t, 0],
         )
+      ends.push(ruins.solidVertices)
     }
     this.ruins = ruins.bake(scene)
+    indexWall(this.ruins, ends)
     this.ruins.userData.ancient = true
     this.ruins.userData.perimeter = true
     const mote = new T.BufferGeometry()

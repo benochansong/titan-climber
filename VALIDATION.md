@@ -487,3 +487,20 @@ Windows · Node 24.14 · Chrome 158.0.8127.108 헤드리스 · WebGL 2 · ANGLE 
 - 신규 소스는 `src/SurfaceDetail.ts`, `TitanOrnaments.ts`, `EquipmentVisuals.ts`, `VisualDirector.ts`, `Breakables.ts`다.
 - 수정한 게임 파일은 `index.html`, `src/style.css`와 src 안의 GameEngine, HuntUI, HuntStage, CameraController, SceneManager, art, PlayerModel, CombatEffects, RopeRenderer, CreatureArena, FinalArena, MotionField, CombatSystem, PartDamage, Debris 모듈이다.
 - 새 검증 파일은 `tests/visuals.test.ts`, `graphicsBrowser.mjs`, `collapseBrowser.mjs`, `gallery.mjs`다. 기존 huntBrowser, creatureBrowser, finalBrowser와 progressionBrowser에 렌더링과 캡처 단계를 연결했다. README와 이 기록에 조작 방법, 변경 사항과 성능 결과를 추가했다.
+### Phase 13 후속 · 돌 거인 탈출 카메라와 유적 외벽
+
+붕괴 도중 캐릭터가 전장 가장자리로 이동하면 카메라와 이동 충돌 검사에서 유적 외벽 전체를 반복해서 검사했다. `src/SceneManager.ts`와 `src/WallRaycast.ts`에서 외벽의 40개 탑별로 같은 정점 버퍼의 삼각형 범위를 기록했다. 렌더링은 단일 메시를 유지하며 레이와 경계가 겹치는 구역만 정밀 검사한다. 충돌 결과에는 기존 외벽 객체와 원본 삼각형 번호를 반환한다.
+
+`src/HuntStage.ts`에서 돌 거인 탈출 후 카메라의 수평 반경을 30m로 제한했다. 카메라가 산 안에 들어가던 문제를 수정하고 사냥꾼과 거인을 옆에서 함께 잡는다. 시야를 가리는 구조물은 장면에서만 일시적으로 숨기며 충돌과 갈고리 판정은 유지한다. [기존 승리 구도](.test/conquered.jpg)와 [변경 후 승리 구도](.test/victory-optimized.jpg)는 로컬 캡처다.
+
+같은 카메라와 입력으로 `node tests/escapeBrowser.mjs baseline`과 `node tests/escapeBrowser.mjs optimized`를 순서대로 실행했다. 첫 명령은 Three.js 기본 외벽 검사를 사용한다. HIGH, 1280×760, Chrome 헤드리스에서 실제 전투 입력으로 돌 거인을 처치한 뒤 90프레임씩 측정했다. 두 실행에서 외벽 검사 360회, 삼각형 275,528개, 탈출 좌표와 승리 화면의 SHA-256이 일치했다.
+
+| 지표 | 기존 전체 검사 | 구역별 검사 |
+| --- | ---: | ---: |
+| 외벽 검사 평균 / 프레임 | 14.71ms | 0.60ms |
+| 시뮬레이션 평균 / 프레임 | 15.89ms | 1.59ms |
+| 프레임 시간 p95 | 22.8ms | 7.8ms |
+| 최장 프레임 | 65.4ms | 53.4ms |
+| 평균 FPS | 48.8 | 160.1 |
+
+`tests/wall.test.ts`는 40개 탑에 5가지 광선을 적용해 모든 교점과 면 번호·법선, 카메라 거리, 장애물, 이동 충돌 응답 및 비활성 레이어를 검사한다. 90프레임 표본에서 평균 60FPS 목표를 넘었지만 가장 느린 프레임은 16.7ms를 초과했다. 장시간 전투와 다른 하드웨어로 일반화할 수 없다. 이번 후속 브라우저 검증은 변경한 돌 거인 구간과 배포용 빌드에 집중했다.
