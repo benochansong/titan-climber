@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TITAN CLIMBER · 거인의 정복자</title><link rel="icon" href="data:,"></head>
+<body>
+<canvas id="world"></canvas>
+<div id="shade"></div>
+<main id="menu">
+  <section>
+    <div class="crest"><i></i><svg viewBox="0 0 80 54"><path d="M3 43L22 16L28 24L40 4L52 24L58 16L77 43L58 25L60 36L40 13L20 36L22 25Z M24 41L40 21L56 41L40 32Z M34 41L40 37L46 41L40 51Z"/></svg><i></i></div>
+    <h1>TITAN<br>CLIMBER</h1>
+    <div id="subtitle">거인의 정복자</div>
+    <h2 id="status"></h2>
+    <button id="start"><svg viewBox="0 0 24 24"><path d="M5 2L21 12L5 22Z"/></svg><span>게임 시작</span></button>
+    <button id="help"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10"/></svg>조작 방법</button>
+    <button id="again" hidden>처음부터 다시 시작</button>
+  </section>
+  <footer><span>PHASE 01</span><b></b>PROTOTYPE</footer>
+  <aside><small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em></aside>
+</main>
+<dialog><h3>조작 방법</h3>
+<div id="keys"></div><button id="close">돌아가기</button></dialog>
+<div id="hud" hidden>
+<header>STONE GUARDIAN <small>암석의 수호자</small><progress id="boss" value="100" max="100"></progress></header>
+<div id="stats"></div>
+<div id="altitude"><small>ALTITUDE</small><strong id="height"></strong><em id="state"></em></div>
+<div id="hint"></div><div id="warning">LOW GRIP</div>
+<div id="quick">WASD 이동　 SHIFT 가속　 SPACE 점프 / 이탈　 E 붙잡기　 ESC 일시 정지</div>
+</div><pre id="debug" hidden></pre>
+<script type="module" src="/src/main.ts"></script>
+</body></html>
