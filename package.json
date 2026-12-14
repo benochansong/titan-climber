@@ -1,7 +1,7 @@
 {
   "name": "titan-climber",
   "private": true,
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,8 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "test:matrix": "node tests/matrix.mjs",
+    "test:battles": "node tests/liveMatrix.mjs",
+    "test:selection": "node --import tsx tests/selection.mjs",
     "test:campaign": "node tests/campaignGrowth.mjs",
     "test:resources": "node tests/resources.mjs",
     "test:release": "npm run build && node tests/releaseBrowser.mjs",

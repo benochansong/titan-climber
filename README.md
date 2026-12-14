@@ -1,6 +1,6 @@
 # TITAN CLIMBER — 거인의 정복자
 
-**v1.0.0-rc.1 · RELEASE CANDIDATE**
+**v1.0.0 · PC WebGL 2**
 CONQUER THE IMPOSSIBLE
 
 [처음 플레이하는 분께](GAME_GUIDE.md) · [변경 이력](CHANGELOG.md) · [검증 결과](QA_REPORT.md) · [성능](PERFORMANCE_REPORT.md) · [남은 문제](KNOWN_ISSUES.md) · [배포 안내](RELEASE_NOTES.md) · [라이선스](ASSET_LICENSES.md)
@@ -30,7 +30,10 @@ npm run dev
 
 - `npm run typecheck`로 TypeScript를 검사합니다.
 - Chrome이 있으면 `npm run test:campaign`으로 성장과 엔딩, 재도전 및 재로딩을 검증합니다. `npm run test:matrix`는 상태를 제어해 난이도·장비별 진행 조건을 확인합니다.
+- `npm run test:battles`는 Chrome에서 AI와 자원 소모를 켠 채 96개 조합의 재도전을 자동 조작합니다. `npm run test:battles -- iron-NIGHTMARE-0`처럼 조합을 지정할 수 있습니다. 결과는 `.test/runs/`에 저장됩니다. [전투별 검증 결과](BATTLE_REPORT.md)에서 장비 구분과 측정 범위를 확인하세요.
+- `npm run test:selection`은 위치와 페이즈를 제어해 AI가 168개 공격을 직접 선택하는지 확인합니다. 예고, 발동, 종료 기록은 `.test/selection/`에 저장됩니다.
 - `npm run test:resources`, `npm run test:performance`, `npm run test:soak -- 1800`은 각각 자원 정리, 프레임 측정, 장시간 반복 검사입니다.
+- `node tests/ropeSoak.mjs 1200`은 최종 전장의 로프 물리를 20분간 검사합니다. `npm run build` 후 `node tests/embedBrowser.mjs`로 다른 출처의 iframe 안에서 배포 빌드를 검사할 수 있습니다.
 - `npm run test:release`는 설치된 Chrome, Edge 및 Playwright Firefox가 필요합니다. Firefox 테스트용 바이너리는 `node node_modules/playwright-core/cli.js install firefox`로 설치합니다. 개별 브라우저는 빌드 후 `node tests/releaseBrowser.mjs chrome`처럼 지정합니다.
 
 ## Phase 14 · 첫 사냥과 음향 설정
