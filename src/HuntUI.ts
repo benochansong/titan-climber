@@ -4,7 +4,7 @@ import { briefing } from './Preparation'
 import { catalog } from './Gear'
 import { equipped, shortage } from './Progression'
 import { costs } from './Gear'
-import { ending, master } from './Campaign'
+import { ending, master, shapes } from './Campaign'
 import { modes } from './MotionField'
 import { heatName } from './BossField'
 import { rageNames, roster, registry, stone, devices } from './BossConfig'
@@ -212,6 +212,7 @@ export class HuntUI {
           this.page(state)
         })
         return
+        return
       }
       if (action === 'records') {
         const block = this.panel.querySelector('details.archive') as HTMLDetailsElement
@@ -227,7 +228,7 @@ export class HuntUI {
         list.scrollIntoView()
         return
       }
-      if (action === 'retry' || action === 'start') this.launch(action === 'retry')
+      if (action === 'retry' || action === 'start') return this.launch(action === 'retry')
       if (action === 'home' || action === 'training') {
         g.change('title')
         if (action === 'training') (el('training') as HTMLSelectElement).selectedIndex = 1
@@ -264,9 +265,28 @@ export class HuntUI {
       if (action === 'reward') this.page('REWARD_SCREEN')
       if (action === 'result') this.page('RESULT_SCREEN')
     }
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || e.defaultPrevented || this.panel.hidden || !this.workshop.root.hidden) return
+      if (this.h.state === 'MISSION_BRIEFING') this.page('LOADOUT_SELECTION')
+      else if (this.h.state === 'LOADOUT_SELECTION') this.page('BOSS_SELECTION')
+      else if (this.h.state === 'REWARD_SCREEN') this.page('RESULT_SCREEN')
+      else this.g.change('title')
+    })
     if (import.meta.env.DEV) this.tools()
   }
+  quick(
+    boss = registry.find(
+      (b) => this.h.records.data.unlocked.includes(b.id) && !this.h.records.data.first.includes(b.id),
+    ) ?? this.selected,
+  ) {
+    this.selected = boss
+    this.lesson = 0
+    this.weapon = this.h.records.standard ? 0 : this.h.records.data.growth.kit.main
+    this.page('LOADOUT_SELECTION')
+  }
   private launch(retry: boolean) {
+    if (!this.lesson && this.h.records.data.unlocked.includes(this.selected.id))
+      this.h.records.data.settings.lastboss = this.selected.id
     this.panel.hidden = true
     ;(el('training') as HTMLSelectElement).selectedIndex = 0
     this.g.change('play', true, true, retry)
@@ -290,6 +310,9 @@ export class HuntUI {
     document.body.classList.remove('evac')
   }
   private page(state: MissionState) {
+    document.body.removeAttribute('data-cover')
+    this.g.guide.clearPreview()
+    el('basecamp').hidden = true
     this.hide()
     el('menu').hidden = el('hud').hidden = true
     const h = this.h,
@@ -329,7 +352,13 @@ export class HuntUI {
             return (
               '<button ' +
               (ready ? 'data-action="' + b.id + '"' : 'disabled') +
-              '><small>' +
+              ' style="--sigil:' +
+              ['#ffd383', '#70e3ff', '#ff8250', '#c6a1ff', '#b8faff', '#f3b869', '#64eed0', '#f7d9ff'][
+                b.index
+              ] +
+              '"><svg class="sigil" viewBox="0 0 100 100" aria-hidden="true"><path d="' +
+              shapes[b.index] +
+              '"/></svg><small>' +
               pad(b.index + 1) +
               '　/　' +
               (ready ? 'PLAY' : open ? 'UNLOCKED · 준비 중' : b.implemented ? 'LOCKED' : 'LOCKED · 준비 중') +
@@ -342,9 +371,24 @@ export class HuntUI {
               ' · ' +
               b.size +
               '</span><span>' +
+              registry[b.index].stage +
+              ' · ' +
+              registry[b.index].material +
+              '</span><span>' +
+              [
+                'SHAKE / JOINTS',
+                'SHIELDS / VOLTAGE',
+                'HEAT / COOLANT',
+                'FLIGHT / LIGHTNING',
+                'FROST / ICE',
+                'BURROW / SANDSTORM',
+                'OXYGEN / CURRENT',
+                'GRAVITY / COLLAPSE',
+              ][b.index] +
+              '</span><span>' +
               l +
               '　 /　' +
-              (b.index ? pad(b.index) + ' 처치' : '기본 해금') +
+              (b.index ? '처치 ' + pad(b.index) : '기본 해금') +
               '</span><span>' +
               (a
                 ? '완료 ×' + a.count + '　' + a.grade + ' · ' + a.best + '　' + clock(a.fastest)
@@ -403,6 +447,11 @@ export class HuntUI {
         option('open', (h.records.standard ? '' : '◆ ') + 'OPEN BUILD') +
         option('standard', (h.records.standard ? '◆ ' : '') + 'STANDARD') +
         '</div>' +
+        '<details class="brief"><summary>상세 공략</summary><p>' +
+        b.briefing +
+        '</p><p>' +
+        b.plan +
+        '</p></details>' +
         briefing(this.g)
       nav = option('brief', 'MISSION BRIEFING') + option('select', 'BACK')
     } else if (state === 'MISSION_BRIEFING') {
@@ -446,6 +495,8 @@ export class HuntUI {
         '<p>' +
         reason +
         '</p><div class="facts">' +
+        row('사망 원인', s.cause ?? '—') +
+        row('전투 진행률', Math.round(100 * h.c.destruction.snapshot().progress) + '%') +
         row('생존 시간', clock(s.time)) +
         row('최고 고도', s.peak.toFixed(1) + ' m') +
         row('전투 점수', s.combat) +
@@ -454,7 +505,13 @@ export class HuntUI {
         '</div><p>파괴 부위　' +
         (s.broken.join(' · ') || '없음') +
         '</p>'
-      nav = retry + option('difficulty', '난이도 변경') + option('training', '훈련 모드') + select + home
+      nav =
+        retry +
+        option('camp-0', 'EQUIPMENT') +
+        option('difficulty', '난이도 변경') +
+        option('training', '훈련 모드') +
+        select +
+        home
     } else if (s && r) {
       const paid = h.receipt,
         prizes = resources.map((name, i) => row(name, '+' + (paid?.reward[i] ?? 0))).join('')
@@ -484,7 +541,7 @@ export class HuntUI {
       const rewards = state === 'REWARD_SCREEN'
       content =
         heading(
-          'MISSION COMPLETE　 /　 ' +
+          'TITAN CONQUERED　 /　 MISSION COMPLETE　 /　 ' +
             (paid?.record ? 'NEW RECORD' : h.tainted ? 'TEST · 기록 제외' : 'HUNT ARCHIVE'),
           rewards ? '전리품' : r.rank.title,
         ) +

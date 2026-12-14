@@ -7,7 +7,7 @@ const credits = [
   'Three.js · MIT　/　Anton & Barlow Condensed · OFL',
 ]
 // Compact, original silhouettes for the eight memories. No old encounter has to stay resident.
-const shapes = [
+export const shapes = [
   'M8 80L3 47 14 35 30 30 33 12 62 8 68 29 93 37 98 78 74 72 65 48 68 91 32 91 33 49 20 74Z',
   'M6 84V32H23V18H31V32H39V9H62V32H72V17H82V32H94V84H76V53H69V92H31V53H24V84Z',
   'M5 76L8 42 29 29 19 5 41 22 49 6 61 22 83 3 72 29 96 47 91 79 71 57 64 94H32L24 57Z',
@@ -84,7 +84,7 @@ export function master(data: HuntRecords['data']) {
                 '<div><span>' +
                 l +
                 '</span><b>' +
-                (r ? r.grade + ' / ' + clock(r.fastest) + ' ×' + r.count : '—') +
+                (r ? r.grade + ' · ' + r.best + ' / ' + clock(r.fastest) + ' ×' + r.count : '—') +
                 '</b></div>'
               )
             })

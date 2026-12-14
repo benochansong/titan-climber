@@ -1,3 +1,4 @@
+import { localize } from './Localization'
 import { levels } from './AudioMixer'
 import { bindings, codes, keyName, normalize, valid } from './Bindings'
 import { el } from './HUDManager'
@@ -31,6 +32,7 @@ const labels = [
 ]
 export class Settings {
   private dialog = document.querySelector('dialog')!
+  private refresh?: () => void
   private capture = ''
   private defaults: Record<string, string> = {}
   private extra: string[] = []
@@ -154,6 +156,7 @@ export class Settings {
     input('lang').value = saved.lang === 'en' ? 'en' : 'ko'
     const b = g.input.bindings
     b.restore(saved)
+    this.refresh = localize(b)
     const reset = document.createElement('button')
     reset.textContent = '설정 초기화'
     reset.id = 'resetsettings'
@@ -224,6 +227,7 @@ export class Settings {
     for (const f of this.fields) if (f.type === 'range') f.nextElementSibling!.textContent = f.value
     const html = document.documentElement
     html.lang = input('lang').value
+    this.refresh?.()
     html.style.setProperty('--ui', input('uisize').value)
     html.style.setProperty('--sub', input('subsize').value)
     for (const id of ['captions', 'subbg', 'messages', 'numbers', 'visualcue', 'colorhelp'])

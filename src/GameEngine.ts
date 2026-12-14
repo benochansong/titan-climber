@@ -1,3 +1,4 @@
+import { Guide } from './Guide'
 import { VisualDirector } from './VisualDirector'
 import { prepare } from './Preparation'
 import { Creature } from './Creature'
@@ -131,6 +132,7 @@ export class GameEngine {
   hunt = new BossEncounterSystem(this.combat)
   stage = new HuntStage(this)
   mission = new HuntUI(this)
+  guide = new Guide(this)
   private last = 0
   private accumulator = 0
   private step = 1 / config.fixedHz
@@ -159,9 +161,11 @@ export class GameEngine {
       this.sound.titan(
         e,
         x?.a.cue ?? '',
-        x?.struck
-          ? pos
-          : (this.titan.parts.find((part) => part.name === x?.choice.joint)?.motion.position ?? pos),
+        this.beast && e === 'ON_ATTACK_IMPACT'
+          ? this.beast.hazards.center
+          : x?.struck
+            ? pos
+            : (this.titan.parts.find((part) => part.name === x?.choice.joint)?.motion.position ?? pos),
       )
       if (e === 'ON_ATTACK_IMPACT' || e === 'ON_ENVIRONMENT_IMPACT') {
         this.view.shake = Math.min(0.38, (x?.a.heavy ? 0.48 : 0.23) / (1 + distance * 0.035))
@@ -219,6 +223,9 @@ export class GameEngine {
   }
   change(mode: Mode, restart = false, mission = false, retry = false) {
     const loaded = performance.now()
+    document.body.removeAttribute('data-cover')
+    if (this.mode === 'title') this.guide.clearPreview()
+    if (mode !== 'pause' && (restart || mode !== 'play')) this.guide.reset()
     this.mission.hide()
     if (mode === 'pause') this.hunt.pause()
     if (mode === 'play' && !restart) this.hunt.resume()
@@ -435,6 +442,7 @@ export class GameEngine {
     this.last = time
     const dt = Math.min(0.1, ms * 0.001)
     if (this.mode === 'title') {
+      if (!document.body.hasAttribute('data-cover') && !el('menu').hidden) this.guide.preview()
       this.world.update(dt)
       this.titan.update(dt * 0.24)
       this.view.intro()
@@ -459,6 +467,7 @@ export class GameEngine {
         this.combatHUD.update()
         el('lesson').textContent = this.practice.label || this.drills.label
         this.sound.tick()
+        this.guide.tick()
         this.rig?.detail(this.view.camera)
         this.field?.draw()
         this.beast?.arena?.draw(this.view.camera, (el('quality') as HTMLSelectElement).value)

@@ -1,3 +1,4 @@
+import { audioLab } from './AudioLab'
 import { catalog, bosses, divine } from './Gear'
 import { calculate, caps, levelOf, points, transact } from './Progression'
 import { validate } from './HuntRecords'
@@ -5,6 +6,7 @@ import type { GameEngine } from './GameEngine'
 
 // Only imported in development with ?lab=1. Storage is an isolated, per-page Map.
 export function installLab(game: GameEngine) {
+  audioLab(game)
   const r = game.hunt.records
   const ui = document.createElement('div')
   ui.style.cssText = 'position:fixed;z-index:45;bottom:0;left:0;padding:6px;background:#240f13;color:#ffc491'

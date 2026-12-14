@@ -150,6 +150,7 @@ export class Landmark {
     this.scars.visible = true
     this.stripe.visible = this.hp <= 33
     this.system.g.world.burst(this.root.position)
+    this.system.g.sound?.fracture('ON_PART_CRACKED', this.root.position)
     if (!this.hp) this.system.g.combat.tell('붕괴 경고 · 주황색 원에서 이탈')
   }
   step(dt: number) {
@@ -200,6 +201,7 @@ export class Landmark {
     this.install(this.ledge)
     this.system.scatter(this, this.direction)
     g.world.burst(this.root.position, true)
+    g.sound?.fracture('ON_ARMOR_DETACHED', this.root.position)
     if (this.root.position.distanceTo(p.position) < 22) g.view.shake = Math.max(g.view.shake, 0.19)
   }
   dispose() {
@@ -331,7 +333,10 @@ export class Breakables {
       b.p.addScaledVector(b.v, dt)
       if (b.size > 0.4 && b.p.y < b.floor + b.size) {
         b.p.y = b.floor + b.size
-        if (b.v.y < -6 && b.size > 0.8) this.g.world.burst(b.p)
+        if (b.v.y < -6 && b.size > 0.8) {
+          this.g.world.burst(b.p)
+          this.g.sound?.fracture('LAND', b.p)
+        }
         b.v.y = Math.abs(b.v.y) * 0.24
         b.v.multiplyScalar(0.71)
       }

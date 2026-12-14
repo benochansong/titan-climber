@@ -202,3 +202,384 @@ html:not(.messages) :is(#impact, #mastery) {
 .colorhelp #attack {
   outline: 2px dashed currentColor;
 }
+
+body:not([data-cover]) #landing,
+body:not([data-cover]) #credits,
+body[data-cover] :is(#basecamp, #start, #deploy, #hunt, #training, #difficulty, #teach),
+.stopped :is(#deploy, #teach) {
+  display: none !important;
+}
+#landing p {
+  font: 600 clamp(12px, 1.85vh, 22px) 'Barlow Condensed';
+  letter-spacing: 0.29em;
+  color: #d5e6ea;
+  margin: 0 auto 6%;
+}
+#landing small {
+  display: block;
+  color: #c2d2d9;
+  font-size: 13px;
+  margin-top: 4px;
+}
+#landing button,
+#deploy,
+#credits,
+#teach,
+#menu #help,
+#menu #start,
+#menu #hunt {
+  width: 87%;
+  margin: 2.1% auto 0;
+  min-height: 34px;
+  height: clamp(34px, 5.8vh, 68px);
+  font-size: clamp(13px, 1.93vh, 24px);
+}
+#landing button:disabled {
+  color: #93a3ad;
+  cursor: default;
+  border-color: #c2dade55;
+  transform: none;
+}
+#landing #enter,
+#deploy,
+#continue:enabled {
+  background: linear-gradient(112deg, #ffcf76, #f5dda0 65%, #dfac61);
+  color: #141a20;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+#continue:enabled + #nosave + #enter,
+#menu #hunt {
+  background: #081722b0;
+  border: 1px solid #94c9d188;
+  color: #e7f2f3;
+  clip-path: none;
+}
+#landing #enter:hover,
+#deploy:hover,
+#menu #hunt:hover {
+  filter: brightness(1.17);
+}
+#menu #teach {
+  font: 600 clamp(13px, 1.9vh, 25px) 'Barlow Condensed';
+  color: var(--ice);
+  height: 4.5vh;
+}
+#menu #help svg {
+  height: 18px;
+}
+#menu #subtitle {
+  margin-bottom: 4%;
+}
+body:not([data-cover]) #menu h1 {
+  font-size: min(8.8vw, 10.8vh);
+}
+body:not([data-cover]) #menu section {
+  top: 49%;
+}
+#recent {
+  display: block;
+  margin: 10px 0 5px;
+  color: var(--ice);
+  font-size: 13px;
+}
+#basecamp #recent + div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 10px;
+}
+#basecamp {
+  width: clamp(344px, 26vw, 500px);
+  right: 2.5%;
+  top: 4%;
+}
+#basecamp button {
+  font-size: clamp(12px, 1.58vh, 22px);
+}
+#campaign .cards button {
+  position: relative;
+  padding: 14px 16px;
+  gap: 6px;
+  overflow: hidden;
+  background: linear-gradient(137deg, #10212fee, #08131eed);
+  border-top: 2px solid var(--sigil);
+}
+.cards .sigil {
+  width: 46px;
+  height: 46px;
+  align-self: flex-end;
+  position: absolute;
+  right: 12px;
+  top: 7px;
+  fill: var(--sigil);
+  filter: drop-shadow(0 1px 10px #ffe3bb30);
+}
+.cards button:disabled .sigil {
+  opacity: 0.6;
+}
+.cards b {
+  margin-top: 18px;
+  color: var(--sigil);
+}
+.cards span {
+  line-height: 1.4;
+  font-size: max(0.91em, 12px);
+}
+.cards span:last-child {
+  width: 100%;
+  color: #b7cbd2;
+}
+#campaign nav {
+  position: sticky;
+  bottom: 0;
+  background: #07151bf5;
+  padding: 10px;
+  z-index: 2;
+}
+#campaign .rank {
+  animation: reveal 0.6s ease-out;
+}
+.rank.SSS,
+.rank.SS {
+  color: #ffe49e;
+  text-shadow: 0 0 36px #ff9d22;
+}
+.rank.S {
+  color: #ffca60;
+}
+.rank.A {
+  color: var(--ice);
+}
+.rank.B {
+  color: #b6ecd4;
+}
+.rank.C {
+  color: #b7cbe1;
+}
+.rank.D {
+  color: #e89b8c;
+}
+@keyframes reveal {
+  from {
+    opacity: 0.15;
+    transform: scale(1.25);
+  }
+}
+#workshop .branches > div {
+  --branch: #ff9b68;
+}
+#workshop .branches > div:nth-child(2) {
+  --branch: #8de3ad;
+}
+#workshop .branches > div:nth-child(3) {
+  --branch: #79dbf0;
+}
+#workshop .branches > div:nth-child(4) {
+  --branch: #e7bbff;
+}
+#workshop .branches h4,
+#workshop .branches button.up {
+  color: var(--branch);
+}
+#workshop .branches button {
+  border-left: 2px solid var(--branch);
+  position: relative;
+  margin-bottom: 9px;
+  overflow: visible;
+}
+#workshop .branches button:not(:last-child):after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  height: 13px;
+  left: 50%;
+  border-left: 2px solid var(--branch);
+}
+#workshop .filters {
+  flex-wrap: wrap;
+}
+#radio,
+#tutorial {
+  position: fixed;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 44vw;
+  text-align: center;
+  z-index: 2;
+  line-height: 1.45;
+}
+#radio {
+  bottom: 20%;
+  padding: 5px 12px;
+  color: #d5ffff;
+  font-size: calc(var(--sub) * clamp(14px, 1.9vh, 24px));
+  text-shadow: 0 2px 6px #000;
+}
+#tutorial {
+  top: 26%;
+  font-size: clamp(14px, 1.85vh, 23px);
+  color: var(--gold);
+  background: #081825cf;
+  padding: 8px 15px;
+}
+.subbg #radio {
+  background: #04141dda;
+}
+.visualcue #radio[data-alert='yes'] {
+  border: 1px dashed #ffba72;
+  color: #ffdd9f;
+}
+#radio:empty,
+html:not(.captions) #radio,
+body:not(.play) :is(#radio, #tutorial),
+body.selecting :is(#radio, #tutorial) {
+  display: none;
+}
+#level,
+#module {
+  position: absolute;
+  font: 600 clamp(12px, 1.68vh, 23px) 'Barlow Condensed';
+  letter-spacing: 0.09em;
+  color: var(--gold);
+  text-shadow: 0 2px 6px black;
+}
+#level {
+  left: 3.4%;
+  top: 1%;
+}
+#module {
+  right: 3.4%;
+  bottom: 7%;
+}
+#equipment:after {
+  content: attr(data-plus);
+  color: var(--gold);
+}
+#hud #stats {
+  top: 3.7%;
+}
+#hud #attack {
+  top: 14%;
+  max-width: 46vw;
+}
+#hud #warning {
+  max-width: 42vw;
+}
+@media (min-width: 1700px) {
+  #campaign .sheet,
+  .bay {
+    max-width: min(85vw, 1720px);
+  }
+  #workshop,
+  #basecamp {
+    font-size: clamp(16px, 1.55vh, 25px);
+  }
+  #hud #grappler,
+  #hud #gear,
+  #hud #integrity {
+    zoom: 1.22;
+  }
+}
+@media (max-width: 900px) {
+  #campaign .cards,
+  .gearList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #basecamp {
+    max-width: 45vw;
+  }
+  #basecamp #recent + div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mast,
+  .rail {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px), (max-height: 540px) {
+  #menu {
+    overflow: auto;
+    padding: 14px 0;
+  }
+  #menu section,
+  body:not([data-cover]) #menu section {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    margin: auto;
+    width: min(360px, 92vw);
+  }
+  #menu aside,
+  #menu footer {
+    display: none;
+  }
+  body:not([data-cover]):not(.play):not(.stopped) {
+    overflow: auto;
+  }
+  body:not([data-cover]):not(.play):not(.stopped) #menu {
+    position: relative;
+    height: auto;
+  }
+  #basecamp {
+    position: relative;
+    right: auto;
+    margin: auto;
+    max-width: 92vw;
+  }
+  #campaign .cards,
+  .gearList {
+    grid-template-columns: 1fr;
+  }
+  dialog #remap {
+    grid-template-columns: 1fr;
+  }
+  dialog[open] {
+    padding: 12px;
+  }
+}
+#campaign nav {
+  position: static;
+}
+#menu #hunt {
+  box-shadow: none;
+}
+#hud #air {
+  bottom: 30%;
+  font-size: clamp(12px, 1.8vh, 18px);
+}
+#hud #grappler {
+  font-size: clamp(12px, 1.8vh, 20px);
+}
+#radio {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 780px) {
+  #campaign .cards button {
+    padding: 10px 13px;
+    gap: 4px;
+  }
+  #campaign .cards b {
+    margin-top: 13px;
+  }
+  .cards .sigil {
+    width: 37px;
+    height: 37px;
+  }
+  #campaign .cards span {
+    line-height: 1.24;
+  }
+  #campaign .cards {
+    margin: 1.25vh 0;
+  }
+  #campaign h2 {
+    margin: 1.2vh 0;
+    font-size: 38px;
+  }
+  #campaign .sheet summary {
+    padding: 0.5em 0;
+  }
+  #campaign nav {
+    margin-top: 1vh;
+  }
+}

@@ -1,4 +1,5 @@
 import './workshop.css'
+import { translate } from './Localization'
 import {
   catalog,
   rarities,
@@ -128,6 +129,7 @@ export class Workshop {
   dock = document.getElementById('basecamp')!
   tab = 0
   selected = ''
+  rarity = -1
   filter = -1
   query = ''
   sort = 0
@@ -177,7 +179,10 @@ export class Workshop {
               (action === 'sell' ? '판매' : '분해') +
               '할까요? 장비가 사라집니다.'
             : action === 'reset'
-              ? '전체 스킬을 초기화할까요? ' + (g.resets ? '500 CR' : '무료')
+              ? '전체 스킬을 초기화할까요? 환급 ' +
+                g.ranks.reduce((a, b) => a + b, 0) +
+                ' SP / ' +
+                (g.resets ? '500 CR' : '무료')
               : action === 'save' && g.presets[+id]
                 ? '이 프리셋을 덮어쓸까요?'
                 : action === 'buy' || action === 'craft'
@@ -188,13 +193,14 @@ export class Workshop {
                     (d.boss !== undefined ? ' + ' + registry[d.boss].material : '') +
                     ' 사용'
                   : null
-        if (prompt && !confirm(prompt)) return
+        if (prompt && !confirm(translate(prompt))) return
         try {
           this.msg = this.records.trade(
             action as Action,
             id,
             action === 'save' ? this.root.querySelector<HTMLInputElement>('#kitName')!.value : arg,
           )
+          this.game.guide?.trade(action)
           this.game.sound.trade(
             action,
             (action === 'upgrade' && x?.plus === 9) || (action === 'craft' && d.rarity >= 4),
@@ -220,6 +226,7 @@ export class Workshop {
     this.root.onchange = (e) => {
       const f = e.target as HTMLSelectElement
       if (f.id === 'kind') this.filter = +f.value - 1
+      else if (f.id === 'rarity') this.rarity = +f.value - 1
       else if (f.id === 'order') this.sort = +f.value
       else return
       this.render()
@@ -238,6 +245,11 @@ export class Workshop {
   home() {
     this.dock.innerHTML =
       status(this.data) +
+      '<small id="recent">' +
+      (registry.find((b) => b.id === this.data.settings.lastboss)?.name ?? '최근 기록 없음') +
+      '　/　' +
+      list(this.data.growth)[this.data.growth.kit.main] +
+      '</small>' +
       '<div>' +
       [0, 2, 3, 4, 1, 5, 6, 7, 8].map((i) => btn('tab:' + i, names[i])).join('') +
       '</div>'
@@ -247,6 +259,7 @@ export class Workshop {
     this.back = back
     this.tab = tab
     this.msg = this.selected = this.query = ''
+    this.rarity = -1
     this.filter = -1
     this.sort = 0
     this.root.hidden = false
@@ -376,7 +389,7 @@ export class Workshop {
           cost(sumCosts(x.plus)) +
           '</p>' +
           btn('upgrade:' + x.uid, missing ? '부족 · ' + missing : '강화하기', !!missing, 'prime')
-      } else if (x.plus === 10) out += '<h4>✦ MAX +10　' + cost(sumCosts(10)) + '</h4>'
+      } else if (x.plus === 10) out += '<h4>✦ MAX UPGRADE +10　' + cost(sumCosts(10)) + '</h4>'
       const [cr, core, frag] = returns(x)
       if (!d.starter)
         out +=
@@ -416,8 +429,11 @@ export class Workshop {
       )
     rows = rows.filter(
       ({ d }) =>
+        (this.rarity < 0 || this.rarity === d.rarity) &&
         (this.filter < 0 || this.filter === d.slot) &&
-        (d.name + ' ' + slots[d.slot]).toLowerCase().includes(this.query.toLowerCase()),
+        (d.name + ' ' + slots[d.slot] + ' ' + translate(slots[d.slot]))
+          .toLowerCase()
+          .includes(this.query.toLowerCase()),
     )
     const score = ({ d, x }: (typeof rows)[number]) =>
       this.sort === 1
@@ -449,6 +465,7 @@ export class Workshop {
       safe(this.query) +
       '" placeholder="장비 검색">' +
       select('kind', categories, this.filter + 1) +
+      select('rarity', ['희귀도', ...rarities], this.rarity + 1) +
       select('order', ['기본순', '희귀도', '강화순', '공격력'], this.sort) +
       '</div>'
     const items = rows
@@ -590,6 +607,21 @@ export class Workshop {
       '　·　 단계당 ' +
       mods(perRank[i]) +
       '</h4>' +
+      '<p>' +
+      g.ranks[i] +
+      ' → ' +
+      Math.min(3, g.ranks[i] + 1) +
+      ' / 3　' +
+      (l < requirements[i % 5]
+        ? '요구 레벨 ' + requirements[i % 5]
+        : i % 5 && !g.ranks[i - 1]
+          ? '선행 스킬 필요'
+          : g.ranks[i] === 3
+            ? 'MASTERED'
+            : !points(s)
+              ? '포인트 부족'
+              : '1 SP') +
+      '</p>' +
       (specials[i] ?? '') +
       (g.ranks[i] < 3 ? compare(calculate(g, l), calculate(copy, l)) : '') +
       btn('learn:' + i, '강화 · 1 SP', !points(s) || state(i) === 'LOCKED' || g.ranks[i] >= 3, 'prime') +
@@ -679,6 +711,8 @@ export class Workshop {
                     '　' +
                     safe(v.grade) +
                     '　' +
+                    v.score +
+                    ' PTS　' +
                     clock(v.time) +
                     '<br>' +
                     safe(v.equipment.join(' · ')) +
@@ -694,7 +728,15 @@ export class Workshop {
                 .join('') +
               '</details>',
           )
-          .join('') + master(s)
+          .join('') +
+        '<p>스킬 ' +
+        g.ranks.filter(Boolean).length +
+        '/20　 ·　 수집 ' +
+        g.seen.length +
+        '　 ·　 ' +
+        registry.map((b) => b.material + ' ×' + (s.materials[b.id] ?? 0)).join(' / ') +
+        '</p>' +
+        master(s)
     else if (this.tab === 8)
       body =
         '<h3>TITAN CLIMBER PROJECT</h3><p>Game design · Code · Procedural Art & Audio</p><p>Three.js　MIT　 /　 Anton & Barlow Condensed　OFL</p>'

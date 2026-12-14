@@ -4,6 +4,7 @@ import { variantPilot } from './variantPilot.mjs'
 import { pilot } from './missionPilot.mjs'
 export async function huntBrowser(page, shot) {
   await page.reload()
+  await page.click('#enter')
   await page.waitForFunction(() => window.game?.renderer.info.render.calls > 0)
   await page.evaluate(() => game.renderer.setAnimationLoop(null))
   const click = (action) => page.click('[data-action="' + action + '"]')
@@ -150,6 +151,7 @@ export async function huntBrowser(page, shot) {
   assert.equal(await state(), 'RESULT_SCREEN')
   assert.equal(await page.evaluate(() => game.hunt.receipt), undefined)
   await page.reload()
+  await page.click('#enter')
   await page.waitForFunction(() => !!window.game)
   assert.deepEqual(await page.evaluate(() => game.hunt.records.data.wallet), report[5])
   assert.deepEqual(
@@ -354,6 +356,7 @@ export async function huntBrowser(page, shot) {
   for (const sample of snapshots) assert.deepEqual(sample.slice(0, 3), snapshots[0].slice(0, 3))
   for (const sample of snapshots.slice(6)) assert.deepEqual(sample, snapshots[5])
   await page.reload()
+  await page.click('#enter')
   await page.waitForFunction(() => !!window.game)
   await page.evaluate(() => game.renderer.setAnimationLoop(null))
   const save = await page.evaluate(() => game.hunt.records.data)

@@ -59,7 +59,7 @@ export function briefing(game: GameEngine) {
     (skills.flatMap((name, i) => (g.ranks[i] ? [name + ' ' + g.ranks[i]] : [])).join(' · ') || '없음') +
     '　 /　 추가 보급 선택 · 보유 수량　' +
     g.stock.map((n, i) => catalog['s' + i].name + ' ' + (g.kit.pack[i] ? '◆' + n : n)).join(' / ') +
-    '</p><p>추천 장비　' +
+    '</p><p>추천 장비　 ·　기본 장비로 출격 가능　 /　' +
     suggest[registry.indexOf(game.mission.selected)].map((id) => catalog[id].name).join(' · ') +
     '</p></div>'
   )

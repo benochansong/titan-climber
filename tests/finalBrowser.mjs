@@ -202,6 +202,7 @@ export async function finale(page, shot) {
     await click('select')
   }
   await page.reload()
+  await page.click('#enter')
   await page.waitForFunction(() => !!window.game)
   const data = await page.evaluate(() => {
     game.renderer.setAnimationLoop(null)

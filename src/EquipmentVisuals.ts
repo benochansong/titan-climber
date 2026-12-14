@@ -13,13 +13,13 @@ const pigments: Record<string, number> = {
   frost: 0xa2faff,
   abyss: 0x46ffc9,
 }
-export function trim(g: GameEngine) {
+export function trim(g: GameEngine, preview = false) {
   const added: T.Group[] = [],
     p = g.player.model,
     fx = g.combatFX,
     r = g.hunt.records
   fx.tint.fill(0)
-  if (!g.hunt.active || r.standard || g.mission.lesson) return
+  if (!preview && (!g.hunt.active || r.standard || g.mission.lesson)) return
   for (let i = 0; i <= 10; i++) {
     const item = equipped(r.data.growth, i)
     if (!item) continue

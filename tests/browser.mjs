@@ -25,6 +25,7 @@ try {
   await page.evaluate(() => document.fonts.ready)
   const shot = (name) => page.screenshot({ path: '.test/' + name + '.jpg', quality: 90 })
   await shot('title')
+  await page.click('#enter')
   await page.click('#start')
   await page.waitForFunction(() => game.mode === 'play')
   await shot('play')
@@ -465,6 +466,7 @@ try {
   const built = await preview({ preview: { host: '127.0.0.1', port: 5281 } })
   try {
     await page.goto(built.resolvedUrls.local[0])
+    await page.click('#enter')
     await page.click('#start')
     await page.waitForSelector('#hud', { state: 'visible' })
     await page.keyboard.press('F3')

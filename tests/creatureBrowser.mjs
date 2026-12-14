@@ -225,6 +225,7 @@ export async function creatures(page, shot) {
   console.log('Creature teardown', snapshots[0], snapshots.at(-1))
   for (const snap of snapshots) assert.deepEqual(snap, snapshots[0])
   await page.reload()
+  await page.click('#enter')
   await page.waitForFunction(() => !!window.game)
   await page.evaluate(() => game.renderer.setAnimationLoop(null))
   const save = await page.evaluate(() => game.hunt.records.data)

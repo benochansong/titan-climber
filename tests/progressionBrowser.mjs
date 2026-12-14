@@ -22,6 +22,7 @@ try {
   const shot = (name) => p.screenshot({ path: '.test/' + name + '.jpg', quality: 90 })
   const ready = async () => {
     await p.waitForFunction(() => window.game?.renderer.info.render.calls)
+    await p.click('#enter')
     await p.evaluate(() => game.renderer.setAnimationLoop(null))
   }
   const click = (id) => p.click('[data-action="' + id + '"]')
