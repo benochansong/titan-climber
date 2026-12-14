@@ -219,7 +219,7 @@ try {
       clearInterval(counter)
       return { ...metrics(), signal: readout() }
     })
-    if (['guardian', 'god'].includes(boss)) await write(boss)
+    await write(boss)
     console.log(JSON.stringify({ ...info, ...r, phase }))
     assert.ok(r.signal.rms > 0.001 && r.signal.peak < 1 && r.peak <= 64)
     results.push({ ...info, ...r, phase })
