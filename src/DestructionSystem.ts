@@ -182,7 +182,7 @@ export class DestructionSystem {
       return this.ai.combat.exposed ? 'VULNERABLE' : 'EXPOSED'
     }
     if (id === 'Final' && !this.d.get('Primary').detached) return 'SHIELDED'
-    if (gates[id]?.some((k) => this.d.get(k).detached)) return 'PARTIALLY_EXPOSED'
+    if (!this.d.titan.creature && gates[id]?.some((k) => this.d.get(k).detached)) return 'PARTIALLY_EXPOSED'
     if (z.discovered) return this.scanTime > scanner.duration - 0.6 ? 'DETECTED' : 'ARMORED'
     return 'HIDDEN'
   }
@@ -201,9 +201,11 @@ export class DestructionSystem {
     )
   }
   private available() {
-    return this.ai.selector.pool.flatMap((a) =>
-      [-1, 1].filter((s) => this.ai.body.allowed(a.id, s)).map((s) => (s === 1 ? 'R ' : 'L ') + a.id),
-    )
+    return this.ai.selector.pool
+      .filter((a) => !this.d.titan.creature || this.d.titan.creature.allowed(a.id))
+      .flatMap((a) =>
+        [-1, 1].filter((s) => this.ai.body.allowed(a.id, s)).map((s) => (s === 1 ? 'R ' : 'L ') + a.id),
+      )
   }
   snapshot() {
     let hp = 0,
@@ -216,7 +218,7 @@ export class DestructionSystem {
       const w = z.core ? 2 : z.joint ? 1.35 : 1
       hp += w * z.durability
       max += w * z.max
-      if (z.plate) {
+      if (z.armor) {
         armor += z.durability
         outer += z.max
         if (z.detached) broken.push(z.id)
@@ -233,7 +235,7 @@ export class DestructionSystem {
       available,
       posture: this.ai.body.posture,
       primary: this.status('Primary'),
-      secondary: this.status('Secondary'),
+      secondary: this.d.zones.has('Secondary') ? this.status('Secondary') : 'HIDDEN',
       shield: !this.d.get('Primary').detached,
       final: this.status('Final'),
       progress: 1 - mandatory.reduce((a, id) => a + this.d.get(id).fraction, 0) / mandatory.length,
@@ -297,6 +299,7 @@ export class DestructionSystem {
   }
   private finish(z: Zone, h: Cause) {
     z.detach()
+    this.d.titan.creature?.broken(z.id)
     const contact = this.routes.collapse(z, this.player)
     if (contact === 'FALL' || contact === 'ROPE') {
       this.rescue = z
@@ -326,6 +329,7 @@ export class DestructionSystem {
       this.award(0, 'PRIMARY CORE DESTROYED')
     }
     for (const [id, parents] of Object.entries(gates)) {
+      if (!this.d.zones.has(id)) continue
       if (this.d.boss.model !== 'stone' && id === 'Primary' && z.id !== 'Chest') continue
       if (!parents.includes(z.id) || !this.d.open(id)) continue
       const child = this.d.get(id)

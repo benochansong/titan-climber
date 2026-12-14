@@ -219,6 +219,7 @@ export class TitanAIController {
     }
   }
   force(id: AttackId) {
+    if (this.titan.creature && !this.titan.creature.allowed(id)) return false
     if (this.action || this.state === 'DORMANT' || this.state === 'DEFEATED') return false
     const a = this.selector.pool.find((a) => a.id === id)
     const r = perceive(this.titan, this.player, this.terrain)
@@ -355,6 +356,21 @@ export class TitanAIController {
       0,
       this.fatigue - dt * (this.state === 'EXHAUSTED' ? 22 : this.action?.done ? 3 : 1.1),
     )
+    const beast = this.titan.creature
+    if (beast) {
+      if (this.action && !beast.allowed(this.action.a.id)) this.stagger(0.6)
+      if (this.time >= this.poll) {
+        this.poll = this.time + 0.15
+        this.sense.sample(this.time, this.titan, this.player, this.terrain)
+        if (!this.action && this.time >= this.until) {
+          this.state = 'TRACKING'
+          if (this.automatic && this.canAttack) beast.choose()
+        }
+      }
+      if (this.action) this.advanceAction(dt, this.action)
+      this.titan.update(dt, onStep, this)
+      return
+    }
     if (this.time >= this.poll) {
       this.poll =
         this.time + (this.titan.variant === 'iron' ? 0.12 : this.titan.variant === 'magma' ? 0.17 : 0.15)

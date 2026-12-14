@@ -33,6 +33,9 @@ export class Controls {
 }
 export class InputManager extends Controls {
   private held = new Set<string>()
+  get reaching() {
+    return this.held.has('KeyE')
+  }
   constructor(
     canvas: HTMLCanvasElement,
     active: () => boolean,

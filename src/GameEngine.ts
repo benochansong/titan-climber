@@ -1,3 +1,4 @@
+import { Creature } from './Creature'
 import { Battlefield } from './Battlefield'
 import { BossField } from './BossField'
 import { BossRig } from './BossRig'
@@ -64,7 +65,10 @@ export class GameEngine {
     () => (this.combat.menu ? this.armory(false) : this.change('pause')),
     (k) => {
       if (this.hunt.fighting && k === 'Enter') this.mission.nextLesson()
-      if (this.hunt.active && this.hunt.fighting && k === 'Digit5') this.field?.use()
+      if (this.hunt.active && this.hunt.fighting && k === 'Digit5') {
+        this.field?.use()
+        this.beast?.hazards.heat()
+      }
       if (this.hunt.active) {
         if (k === 'F3' && this.debug) this.hunt.tainted = true
         if (!this.hunt.fighting) return
@@ -116,6 +120,7 @@ export class GameEngine {
   debug: DebugManager | null = import.meta.env.DEV
     ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai, this.combat)
     : null
+  beast?: Creature
   rig?: BossRig
   arena?: Battlefield
   field?: BossField
@@ -140,7 +145,9 @@ export class GameEngine {
       if (h && e === 'ON_ATTACK_HIT') this.view.shake = Math.min(0.24, 0.05 + h.damage * 0.0018)
     })
     this.ai.onEvent = (e, _serial, x) => {
-      const pos = x?.struck ? x.center : this.titan.chest.motion.position
+      const pos = x?.struck
+        ? x.center
+        : (this.beast?.body.motion.position ?? this.titan.chest.motion.position)
       const distance = pos.distanceTo(this.player.position)
       this.sound.titan(e, x?.a.cue ?? '', distance)
       if (e === 'ON_ATTACK_IMPACT' || e === 'ON_ENVIRONMENT_IMPACT') {
@@ -196,6 +203,8 @@ export class GameEngine {
     if (mode === 'play' && !restart) this.hunt.resume()
     if (mode === 'title' || restart) {
       this.stage.reset()
+      this.beast?.dispose()
+      this.beast = undefined
       this.field?.dispose()
       this.field = undefined
       this.arena?.dispose()
@@ -242,11 +251,12 @@ export class GameEngine {
       this.sound.reset()
       this.world.reset()
       if (mission) {
-        if (this.hunt.boss !== stone) {
+        if (this.hunt.boss.body !== 'HUMANOID') this.beast = new Creature(this.hunt, this.world.scene)
+        else if (this.hunt.boss !== stone) {
           this.rig = new BossRig(this.combat.damage)
           this.field = new BossField(this.hunt, this.world.scene)
         }
-        this.arena = new Battlefield(this)
+        if (!this.beast) this.arena = new Battlefield(this)
       }
       this.titan.reset()
       this.player.reset()
@@ -258,6 +268,11 @@ export class GameEngine {
       this.terrain.root.visible = !this.drills.active
       if (this.drills.active) for (const o of this.terrain.objects) o.mesh.layers.disable(0)
       else this.ai.reset()
+      if (this.beast) {
+        this.beast.spawn()
+        this.terrain.root.visible = false
+        this.view.reset(this.player)
+      }
       this.practice.start(Math.max(0, lesson - 8), this.view)
       if (mission) {
         this.combat.equip(this.mission.weapon)
@@ -337,6 +352,14 @@ export class GameEngine {
         if (this.field.warning.includes('WARNING') || this.field.warning.includes('HEATING'))
           this.sound.alarm()
       }
+      if (this.beast && this.player.hook.connected && this.input.reaching) this.input.grab = true
+      const landing = this.beast?.hazards.impact
+      this.beast?.step(this.step, this.input)
+      if (landing) {
+        this.world.burst(this.ai.position)
+        this.view.shake = 0.3
+        this.sound.step(0)
+      }
       this.combat.before(this.step, this.input)
       this.player.update(this.step, this.input, this.view.yaw)
       this.combat.after(this.step)
@@ -400,6 +423,7 @@ export class GameEngine {
           this.sound.tick(dt, this.player)
         this.rig?.detail(this.view.camera)
         this.field?.draw()
+        this.beast?.arena?.draw(this.view.camera, (el('quality') as HTMLSelectElement).value)
         this.arena?.update(
           this.hunt.fighting ? this.hunt.time : this.hunt.age,
           this.hunt.state === 'BOSS_INTRO' ? Math.min(1, this.hunt.age / 6) : 1 - this.titan.fall,

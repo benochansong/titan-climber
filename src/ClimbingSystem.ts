@@ -78,6 +78,11 @@ export class ClimbingSystem {
     let score = 0.2,
       best: ClimbAnchor | undefined
     if (!x && !y) return
+    if (!x && !jump) {
+      const next = y > 0 ? a.forward : a.back
+      if (next && a.reachable(next)) return next
+      if (a.forward || a.back) return
+    }
     // Tangent is continuous around the back. Camera alignment weights lateral intent without flipping it.
     const side = 0.83 + 0.17 * Math.abs(a.tangent.x * Math.cos(yaw) - a.tangent.z * Math.sin(yaw))
     for (const b of a.neighbors) {

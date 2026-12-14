@@ -35,12 +35,48 @@ export class HuntUI {
   passed = false
   train() {
     const { ai, titan, player: p, hunt: h, field: f, view, combat } = this.g
-    if (!f) return
+    const b = this.g.beast
+    if (!f && !b) return
     h.tainted = true
     this.passed = false
     h.cinema(1, true)
     titan.update(0, undefined, ai)
     h.cinema(1)
+    if (b) {
+      const n = this.lesson,
+        z = b.hazards
+      p.health.invincible = true
+      const key = b.dragon
+        ? ['', 'Tail5', '', 'Wing-1:1', 'Tail3', 'WingArmor0', 'WingArmor1']
+        : b.ice
+          ? ['Leg1', 'Leg1', 'Leg1', 'Leg1', 'Leg1', 'Leg1', 'Port']
+          : ['Leg3', 'Leg6 Knee', 'Tail4', 'L Pincer', '', '', 'Leg3']
+      const a =
+        b.mech && n === 2
+          ? titan.anchors.filter((a) => a.owner === key[1])[3]
+          : key[n - 1] &&
+            titan.anchors.find(
+              (a) => a.titanId === h.boss.id && a.owner === key[n - 1] && (b.ice && n <= 6 ? !a.rest : true),
+            )
+      if (a) p.climb.attach(a, p.position.copy(a.world).addScaledVector(a.normal, 0.53))
+      if (b.dragon) {
+        if (n === 3) z.forced = 3
+        if (n === 5) ai.force('LIGHTNING_STRIKE')
+        if (n >= 6) combat.destruction.reduce('WingArmor0')
+        if (n === 7) for (const k of ['Port', 'WingArmor1', 'Starboard']) combat.destruction.reduce(k)
+      } else if (b.ice) {
+        z.frost = n === 4 ? 100 : 62
+        if (n === 6) ai.force('ICE_AVALANCHE')
+      } else {
+        if (n === 4) ai.force('STEEL_PINCER')
+        if (n === 5) z.forced = 3
+        if (n === 6) ai.force('SAND_BURROW')
+      }
+      view.reset(p)
+      if (!a && b.entry()) view.track(p, b.entry()!.world)
+      return
+    }
+    if (!f) return
     const iron = h.boss.model === 'iron',
       n = this.lesson,
       ds = combat.destruction
@@ -70,6 +106,13 @@ export class HuntUI {
   }
   check() {
     const { player: p, hunt: h, field: f, combat, ai } = this.g
+    const b = this.g.beast
+    if (b) {
+      p.grip.value = 100
+      p.survival.energy = 100
+      this.passed = b.hazards.lessons[this.lesson - 1]
+      return
+    }
     if (!f || this.passed) return
     const n = this.lesson,
       id = p.climb.current?.id,
@@ -100,7 +143,7 @@ export class HuntUI {
   }
   nextLesson() {
     if (!this.lesson || !this.passed) return
-    if (this.lesson === 6) {
+    if (this.lesson === this.selected.lessons.length) {
       this.g.change('title')
       this.page('BOSS_SELECTION')
       return
@@ -353,6 +396,7 @@ export class HuntUI {
       const paid = h.receipt,
         prizes = resources.map((name, i) => row(name, '+' + (paid?.reward[i] ?? 0))).join('')
       const details = [
+        ...(s.special ? [row('특수 기록', s.special)] : []),
         row('처치 시간', clock(s.time)),
         row('남은 체력', Math.ceil(s.hp)),
         row('최고 고도', s.peak.toFixed(1) + ' m'),
@@ -447,7 +491,27 @@ export class HuntUI {
     phase.hidden = goal.hidden = !h.fighting
     const field = el('fieldHud'),
       f = this.g.field
-    field.hidden = !h.fighting || !f
+    const beast = this.g.beast
+    field.hidden = !h.fighting || (!f && !beast)
+    if (beast && !field.hidden) {
+      const text =
+        beast.hazards.hud +
+        (this.lesson
+          ? '<p>TRAINING ' +
+            pad(this.lesson) +
+            ' ' +
+            (this.passed ? '완료 · Enter →' : h.boss.lessons[this.lesson - 1]) +
+            '</p>'
+          : '')
+      if (field.dataset.text !== text) {
+        field.innerHTML = text
+        field.dataset.text = text
+      }
+      field.classList.toggle(
+        'danger',
+        !!beast.hazards.frozen || beast.hazards.frost > 75 || !!ai.action?.active,
+      )
+    }
     document.body.classList.toggle('ash', !!f?.ash && h.fighting)
     const instruction =
       f && h.phase <= 2 && devices.every((id) => !d.get(id).durability)
@@ -539,7 +603,14 @@ export class HuntUI {
         line =
           h.age > 3
             ? roster[registry.indexOf(h.boss)].subtitle
-            : ['고대 유적', '붕괴된 미래 도시', '화산 분화구'][registry.indexOf(h.boss)]
+            : [
+                '고대 유적',
+                '붕괴된 미래 도시',
+                '화산 분화구',
+                '폭풍의 협곡',
+                '얼어붙은 심연',
+                '사막의 황무지',
+              ][registry.indexOf(h.boss)]
         kicker = 'TITAN CLIMBER　—　BOSS ' + pad(registry.indexOf(h.boss) + 1)
         break
       case 'BATTLE_READY':
@@ -637,6 +708,19 @@ export class HuntUI {
     }
     const reach = (n: number) => {
       if (!h.fighting) return
+      if (this.g.beast) {
+        for (const id of ['WingArmor0', 'Port', ...(n >= 3 ? ['WingArmor1', 'Starboard'] : [])]) ds.reduce(id)
+        if (n >= 3 && this.g.beast.dragon && !this.g.beast.landed) this.g.advance(5)
+        if (n >= 4) {
+          ds.reduce('Chest')
+          ds.reduce('Primary')
+        }
+        if (n === 5) {
+          ds.reduce('Head')
+          ds.reduce('Final')
+        }
+        return
+      }
       if (h.boss !== stone) {
         ds.reduce(devices[0])
         if (n >= 3) ds.reduce(devices[1])
@@ -688,6 +772,85 @@ export class HuntUI {
     for (const id of ids) moves.add(new Option(id, id))
     box.append(moves)
     btn('패턴 실행', () => ai.force(ids[moves.selectedIndex]))
+    for (const id of [
+      'WingArmor0',
+      'Port',
+      'WingArmor1',
+      'Starboard',
+      'Back',
+      'Spine',
+      'Stinger',
+      'L Pincer',
+      'R Pincer',
+      ...Array.from({ length: 8 }, (_, i) => 'Leg' + (i + 1)),
+    ])
+      btn(id, () => ds.reduce(id))
+    for (const side of [-1, 0, 1])
+      btn(['좌측 다리', '전 다리', '우측 다리'][side + 1], () => {
+        for (const l of this.g.beast?.legs ?? []) if (!side || l.side === side) ds.reduce(l.hip.name)
+      })
+    for (const [j, label] of [
+      '고도',
+      '속도',
+      '날개',
+      '강풍 / 폭풍',
+      '냉기',
+      '마찰',
+      '결빙',
+      '온열',
+      '꼬리',
+      '관절',
+      '강제 착륙',
+      '번개',
+      '잠복',
+    ].entries())
+      btn(label, () => {
+        const b = this.g.beast
+        if (!b) return
+        const z = b.hazards
+        switch (j) {
+          case 0:
+            b.heightOverride = (b.heightOverride + 25) % 125
+            break
+          case 1:
+            b.speedOverride = b.speedOverride >= 35 ? -1 : b.speedOverride + 9
+            break
+          case 2:
+            b.wingScale = b.wingScale === 1 ? 1.6 : 1
+            break
+          case 3:
+            z.forced = z.forced === 3 ? -1 : 3
+            break
+          case 4:
+            z.frost = (z.frost + 25) % 101
+            break
+          case 5:
+            z.friction = z.friction === 1 ? 0.4 : 1
+            break
+          case 6:
+            z.frost = 100
+            break
+          case 7:
+            z.cooldown = 0
+            z.heater = 2
+            z.heat()
+            break
+          case 8:
+            b.tailScale = b.tailScale === 1 ? 1.5 : 1
+            break
+          case 9:
+            b.jointScale = b.jointScale === 1 ? 1.8 : 1
+            break
+          case 10:
+            reach(3)
+            break
+          case 11:
+            ai.force('LIGHTNING_STRIKE')
+            break
+          case 12:
+            ai.force('SAND_BURROW')
+        }
+      })
     btn('용암 분출', () => ai.force('LAVA_ERUPTION'))
     for (const v of ['WARNING', 'ACTIVE', 'HOT', 'COOL', ''])
       btn(v || 'AUTO', () => {

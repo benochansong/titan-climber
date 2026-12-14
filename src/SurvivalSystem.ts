@@ -23,6 +23,7 @@ export class SurvivalSystem {
   readonly resistance = new ResistanceSystem()
   difficulty: Difficulty = 'NORMAL'
   overdrive = false
+  environmentSpeed = 1
   combatSpeed = 1
   balance: number = s.balance
   fatigue = 0
@@ -65,6 +66,7 @@ export class SurvivalSystem {
   }
   get speed() {
     return (
+      this.environmentSpeed *
       this.combatSpeed *
       (this.resistance.held ? 0.36 : 1) *
       (this.grip.low ? 0.7 : 1) *
@@ -297,7 +299,8 @@ export class SurvivalSystem {
     const moving = !!c.target,
       hold = this.resistance.held,
       rapid = i.run && moving && !hold && this.grip.level < 4
-    const motion = 0.09 * acceleration + 2 * rotation + 0.36 * a.velocity.length()
+    const motion =
+      0.09 * acceleration + 2 * rotation + (a.forward || a.back?.forward ? 0.045 : 0.36) * a.velocity.length()
     const load = 1 - a.profile.stability
     this.resting = !!c.resting && !this.wave.active && motion < 5.8
     if (c.resting && !this.previousRest) this.score.rests++

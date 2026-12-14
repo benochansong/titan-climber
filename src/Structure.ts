@@ -195,28 +195,35 @@ export class Zone {
   get defense() {
     return this.resistance * (1 - 0.2 * this.level)
   }
+  get armor() {
+    return !!this.plate || (!!this.customHP && /Armor|Chest|Head|Back/.test(this.id))
+  }
   get joint() {
+    if (this.customHP) return /Leg|Tail|Wing|Pincer/.test(this.id)
     return /Knee|Elbow|Wrist|Ankle|Neck|Joint|Patella/.test(this.type)
   }
   get core() {
+    if (this.customHP) return /Primary|Final|Port|Starboard|Stinger|Spine/.test(this.id)
     return /Primary|Final|Secondary|Joint|Patella/.test(this.type)
   }
   constructor(
     readonly id: string,
     readonly part: TitanBodyPart,
+    readonly customHP?: number,
   ) {
     this.type = id.replace(/^[LR] /, '')
     this.parent = gates[id]?.[0] ?? part.parent?.name ?? ''
-    const spec = plates[this.type]
+    const spec = customHP ? undefined : plates[this.type]
     const face = this.type
-    this.layer = spec
-      ? 'OUTER ARMOR'
-      : this.core
-        ? 'CORE'
-        : this.type === 'Conduit'
-          ? 'ENERGY CONDUIT'
-          : 'INNER STRUCTURE'
-    part.surface.geometry.boundingBox!.getCenter(this.center)
+    this.layer =
+      spec || this.armor
+        ? 'OUTER ARMOR'
+        : this.core
+          ? 'CORE'
+          : this.type === 'Conduit'
+            ? 'ENERGY CONDUIT'
+            : 'INNER STRUCTURE'
+    if (!customHP) part.surface.geometry.boundingBox!.getCenter(this.center)
     if (spec) {
       const [pos, [w, h, d]] = spec
       this.center.set(...pos)
@@ -290,7 +297,7 @@ export class Zone {
     this.reset(tuning.NORMAL)
   }
   reset(rule: typeof tuning.NORMAL) {
-    this.max = this.durability = Math.round(integrity[this.type] * rule.hp)
+    this.max = this.durability = Math.round((this.customHP ?? integrity[this.type]) * rule.hp)
     this.resistance = (this.plate ? 0.12 : this.joint ? 0.04 : 0) + (this.plate ? rule.armor : 0)
     this.damage = this.delay = 0
     this.attackable = true

@@ -30,6 +30,12 @@ export class CameraController {
     this.yaw = this.shake = 0
     this.update(1, p, new Controls())
   }
+  track(p: PlayerController, point: Vector3) {
+    const v = this.dest.subVectors(point, p.position)
+    this.yaw = Math.atan2(-v.x, -v.z)
+    this.pitch = Math.atan2(v.y - 1.5, Math.hypot(v.x, v.z))
+    this.update(1, p, new Controls())
+  }
   intro() {
     const cam = this.camera
     cam.position.set(-7, 2.25, 29)
@@ -52,7 +58,8 @@ export class CameraController {
       const angle = Math.atan2(n.x, n.z) - this.yaw
       this.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 5))
       this.pitch +=
-        ((p.climb.resting ? -0.36 : p.height > 18 ? -0.14 : 0.09) - this.pitch) * (1 - Math.exp(-dt * 2.3))
+        ((n.y > 0.66 ? -0.74 : p.climb.resting ? -0.36 : p.height > 18 ? -0.14 : 0.09) - this.pitch) *
+        (1 - Math.exp(-dt * 2.3))
     }
     this.autoPitch +=
       ((p.velocity.y < -6 && !input.aim && !h.rescue && !flight ? -0.35 : 0) - this.autoPitch) *

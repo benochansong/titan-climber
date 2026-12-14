@@ -6,6 +6,7 @@ import { assists, grapple as g } from './GrappleConfig'
 type Lock = 'GRAPPLE READY' | 'OUT OF RANGE' | 'TARGET BLOCKED' | 'TARGET LOCKED' | 'EMERGENCY GRAPPLE'
 
 export class GrappleTargeting {
+  visibility = 1
   status: Lock = 'GRAPPLE READY'
   range: number = g.range
   origin = new Vector3()
@@ -23,7 +24,7 @@ export class GrappleTargeting {
   }
   find(p: PlayerController, rescue: boolean, aiming: boolean) {
     const tuning = assists[p.survival.difficulty]
-    const limit = Math.cos(rescue ? tuning.rescue : tuning.angle * (aiming ? 0.7 : 1))
+    const limit = Math.cos(rescue ? tuning.rescue : this.visibility * tuning.angle * (aiming ? 0.7 : 1))
     this.reset()
     this.shortlist.length = 0
     this.ranks.fill(Infinity)

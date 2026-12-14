@@ -212,7 +212,8 @@ export class TitanController {
     }
     a.bake(part)
   }
-  variant: 'stone' | 'iron' | 'magma' = 'stone'
+  creature?: import('./Creature').Creature
+  variant: import('./BossConfig').BossDefinition['model'] = 'stone'
   articulation?: (dt: number) => void
   kneel = 0
   fall = 0
@@ -230,6 +231,7 @@ export class TitanController {
       data.previousWorld ??= new T.Matrix4()
       data.previousWorld.copy(part.surface.matrixWorld)
     }
+    if (this.creature) return this.creature.pose(dt)
     const wave = this.wave
     if (!this.preview && !ai) wave.tick(dt)
     const pulse = this.preview || ai ? 0 : wave.pulse

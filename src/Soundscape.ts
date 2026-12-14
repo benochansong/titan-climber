@@ -49,7 +49,14 @@ export class Soundscape {
     this.beat = 60 / Math.max(65, this.tempo)
     const n = this.bar++ % 8,
       g = warning ? 0.13 : 0.48
-    if (this.theme === 'iron') {
+    if (this.theme === 'storm') {
+      this.sound(n % 2 ? 294 : 73, 1.12, g * 0.75)
+      this.sound(550, 0.88, g * 0.41, true)
+    } else if (this.theme === 'frost') this.sound([659, 784, 988, 1175][n % 4], 1.8, g * 0.41)
+    else if (this.theme === 'desert') {
+      this.sound(96, 0.25, g * 1.3)
+      this.sound(1650, 0.14, g * 0.66, true, this.beat / 2)
+    } else if (this.theme === 'iron') {
       this.sound(n % 2 ? 440 : 220, 0.23, g * 0.55)
       this.sound(1550, 0.19, g * 0.46, true, this.beat * 0.25)
     } else if (this.theme === 'magma') {
@@ -208,6 +215,15 @@ export class Soundscape {
   titan(e: import('./TitanAIConfig').TitanEvent, cue: string, distance: number) {
     const vol = 1 / (1 + distance * 0.036)
     if (e === 'ON_ATTACK_TELEGRAPH') {
+      if (this.theme === 'storm') {
+        this.sound(1040, 0.74, vol * 0.7, true)
+        this.sound(94, 1.5, vol * 0.56, false, 0.38)
+      } else if (this.theme === 'frost') {
+        for (let k = 0; k < 3; k++) this.sound(1100 + k * 420, 0.16, vol * 0.55, false, 0.11 * k)
+      } else if (this.theme === 'desert') {
+        this.sound(120, 0.39, vol * 0.75)
+        this.sound(2190, 0.3, vol * 0.65, true, 0.32)
+      }
       if (this.theme === 'iron') this.sound(970, 0.22, vol * 0.46, false, 0.12)
       if (this.theme === 'magma') this.sound(72, 0.97, vol * 0.6)
       this.sound(380, 0.34, vol * 0.39)

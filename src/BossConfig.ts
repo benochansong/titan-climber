@@ -1,4 +1,4 @@
-import { ironPatterns, magmaPatterns } from './BossPatterns'
+import { beastPatterns, ironPatterns, magmaPatterns } from './BossPatterns'
 import type { PartDamage } from './PartDamage'
 import type { AttackId } from './TitanAIConfig'
 
@@ -6,9 +6,9 @@ export const roster = [
   ['guardian', 'STONE GUARDIAN', '암석의 수호자', '고대 암석형', '30 m'],
   ['iron', 'IRON COLOSSUS', '강철의 거신', '기계형', '45 m'],
   ['magma', 'MAGMA TITAN', '용암의 거인', '화산형', '50 m'],
-  ['storm', 'STORM DRAGON', '폭풍의 지배자', '비행형', '미정'],
-  ['frost', 'FROST BEHEMOTH', '빙하의 괴수', '빙하형', '미정'],
-  ['desert', 'DESERT REAPER', '사막의 사신', '절지형', '미정'],
+  ['storm', 'STORM DRAGON', '폭풍의 지배자', '비행형', '80 m'],
+  ['frost', 'FROST BEHEMOTH', '빙하의 괴수', '빙하형', '65 m'],
+  ['desert', 'DESERT REAPER', '사막의 사신', '절지형', '90 m'],
   ['abyss', 'ABYSS LEVIATHAN', '심해의 지배자', '해양형', '미정'],
   ['god', 'GOD OF TITANS', '거인의 신', '신격형', '미정'],
 ].map(([id, name, subtitle, kind, size], index) => ({
@@ -18,7 +18,7 @@ export const roster = [
   kind,
   size,
   index,
-  implemented: index < 3,
+  implemented: index < 6,
 }))
 
 export type Phase = {
@@ -40,7 +40,8 @@ export type BossDefinition = {
   id: string
   name: string
   stage: string
-  model: 'stone' | 'iron' | 'magma'
+  model: 'stone' | 'iron' | 'magma' | 'storm' | 'frost' | 'desert'
+  body: 'HUMANOID' | 'FLYING_DRAGON' | 'QUADRUPED' | 'MULTI_LEGGED' | 'SERPENTINE' | 'COLOSSAL'
   height: number
   material: string
   hp: Record<string, number>
@@ -106,6 +107,7 @@ export const stone: BossDefinition = {
   name: 'STONE GUARDIAN',
   stage: 'ANCIENT RUINS',
   model: 'stone',
+  body: 'HUMANOID',
   height: 30,
   material: 'ANCIENT STONE CORE',
   hp: {},
@@ -352,4 +354,120 @@ function variant(metal: boolean): BossDefinition {
 }
 export const iron = variant(true),
   magma = variant(false)
-export const registry = [stone, iron, magma]
+export const organs = ['Port', 'Starboard']
+function beast(n: number): BossDefinition {
+  const profile = roster[3 + n],
+    names = [
+      ['SKY DOMINION', 'WING BREAKDOWN', 'FALLEN DRAGON', 'TEMPEST RAGE', 'STORM EXTINGUISHED'],
+      ['GLACIAL AWAKENING', 'CRYSTAL BREAKDOWN', 'GLACIAL CORE EXPOSED', 'ETERNAL WINTER', 'ICE COLLAPSE'],
+      ['DESERT HUNTER', 'MECHANICAL BREAKDOWN', 'REACTOR EXPOSED', 'REAPER PROTOCOL', 'SYSTEM COLLAPSE'],
+    ][n],
+    attacks = beastPatterns.slice(n * 20, n * 20 + 20).map((p) => p[0])
+  const goalNames = [
+    ['좌익 기관', '우익 기관', '흉갑', '폭풍 핵', '두갑', '최종 폭풍 핵'],
+    ['좌 결정', '우 결정', '흉갑', '빙하 핵', '두갑', '최종 냉기 핵'],
+    ['좌 동력', '우 동력', '장갑', '반응로', '두갑', '제어 핵'],
+  ][n]
+  const goals = [
+    n === 0
+      ? '날개 장갑과 비행 기관을 공격하세요'
+      : n === 1
+        ? '등의 냉기 결정 두 개를 노리세요'
+        : '좌우 동력 전달 기관을 공격하세요',
+    n === 0 ? '남은 기관 파괴 후 착륙에 대비하세요' : '양쪽 장치를 파괴해 보호막을 해제하세요',
+    goalNames[2] + ' → ' + goalNames[3] + ' 파괴',
+    '머리 장갑 → ' + goalNames[5] + ' 파괴',
+    '붕괴 지점에서 이탈하세요',
+  ]
+  const enter: Phase['enter'][] = [
+    () => true,
+    (d) =>
+      organs.some((id) => d.get(id).detached) ||
+      (n === 2 && Array.from(d.zones.values()).some((z) => z.id.startsWith('Leg') && z.detached)),
+    (d) => d.open('Chest'),
+    (d) => d.get('Primary').detached,
+    defeat,
+  ]
+  return {
+    ...stone,
+    id: profile.id,
+    name: profile.name,
+    model: (['storm', 'frost', 'desert'] as const)[n],
+    body: (['FLYING_DRAGON', 'QUADRUPED', 'MULTI_LEGGED'] as const)[n],
+    height: [55, 65, 90][n],
+    stage: ['TEMPEST CANYON', 'FROZEN ABYSS', 'DUNE WASTELAND'][n],
+    material: ['TEMPEST HEART', 'ETERNAL ICE CORE', 'REAPER PROCESSOR'][n],
+    reward: [
+      [3200, 4, 28, 1600],
+      [4300, 5, 36, 2200],
+      [5600, 6, 45, 3000],
+    ][n],
+    unlock: roster[n + 4].id,
+    goals: [...organs, 'Chest', 'Primary', 'Head', 'Final'],
+    labels: goalNames,
+    attack: [1.3, 1.4, 1.45][n],
+    strain: n ? 1.3 : 1.2,
+    efficiency: iron.efficiency,
+    hp: {
+      Port: [550, 650, 650][n],
+      Starboard: [550, 650, 650][n],
+      Chest: [850, 950, 1000][n],
+      Primary: [900, 1000, 1150][n],
+      Head: [700, 750, 850][n],
+      Final: [1100, 1200, 1350][n],
+    },
+    briefing: [
+      '상승 기류에서 F로 꼬리나 날개에 연결하세요. 휠을 올려 당기고 E로 붙으세요. 번개 표식 밖으로 이동하세요.',
+      '얼음 위에서는 미끄러집니다. 주황 발판에서 냉기를 낮추거나 5 키로 보온하세요. 결빙 시 Space를 연타하세요.',
+      '다리를 부수면 차체가 낮아집니다. 잠복 경고가 뜨면 이탈해 붉은 원을 피하세요.',
+    ][n],
+    plan:
+      [
+        '좌우 날개 뿌리의 장갑과 기관 → 착륙 시 Ctrl 저항 → 흉갑과 폭풍 핵 → 머리',
+        '앞다리에서 양쪽 결정 → 흉갑과 빙하 핵 → 머리. 등 장갑을 깨면 지지력이 좋아집니다.',
+        '다리 → 좌우 동력 전달 기관 → 반응로 → 머리. 꼬리 끝을 파괴하면 원거리 공격이 멈춥니다.',
+      ][n] + '<br>W / S로 표식 경로를 이동하고 금색 고리에서 근접 공격하세요.',
+    lessons: [
+      [
+        '비행 중 F로 연결',
+        '비행 중 W 이동',
+        '강풍 속 스윙',
+        '날개 관절 통과',
+        '번개 회피',
+        '비행 기관 파괴',
+        '강제 착륙 생존',
+      ],
+      [
+        '얼음 위에서 이동',
+        '미끄러질 때 Ctrl',
+        '냉기 감소',
+        '결빙 해제 · Space 연타',
+        '온열 발판 이용',
+        '낙빙 회피',
+        '냉기 결정 파괴',
+      ],
+      [
+        '다리 위에서 W 이동',
+        '다른 다리에 F 연결',
+        '꼬리 등반',
+        '집게 회피',
+        '모래폭풍 속 이동',
+        '잠복 회피',
+        '다리 파괴 후 자세 변화',
+      ],
+    ][n],
+    phases: stone.phases.map((p, i) => ({
+      ...p,
+      name: names[i],
+      goal: goals[i],
+      enter: enter[i],
+      attacks: i === 4 ? [] : i === 3 ? attacks.slice(15) : attacks.slice(0, 15),
+      color: [0x61caff, 0xb3fffb, 0xff9442][n],
+      bpm: p.bpm + [18, -9, 23][n],
+    })),
+  }
+}
+export const storm = beast(0),
+  frost = beast(1),
+  desert = beast(2)
+export const registry = [stone, iron, magma, storm, frost, desert]

@@ -26,6 +26,10 @@ export class ClimbAnchor {
   readonly acceleration = new Vector3()
   readonly previous = new Vector3()
   readonly holds: Vector3[]
+  markers: import('three').Object3D[] = []
+  forward?: ClimbAnchor
+  back?: ClimbAnchor
+  traction = 1
   terrain = ''
   inactivePower = false
   damage = 0
@@ -48,6 +52,12 @@ export class ClimbAnchor {
     return !!this.owner || this.surface === 'broken'
   }
   get profile() {
+    if (this.traction !== 1)
+      return {
+        speed: Math.min(1.25, 0.45 + 0.55 * this.traction),
+        cost: 1.6 - 0.62 * this.traction,
+        stability: this.traction,
+      }
     if (this.terrain === 'METAL ARMOR') return { cost: 1.1, speed: 0.96, stability: 0.85 }
     if (this.terrain === 'EXPOSED FRAME') return { cost: 0.75, speed: 1.18, stability: 1 }
     if (this.terrain === 'MAGNETIC ANCHOR') return { cost: 0.9, speed: 1.1, stability: 1.4 }

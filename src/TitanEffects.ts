@@ -77,7 +77,7 @@ export class TitanEffects {
   update(ai: TitanAIController) {
     const x = ai.action,
       h = ai.hitboxes
-    this.group.visible = !!x && !x.done
+    this.group.visible = !!x && !x.done && !ai.titan.creature
     if (!this.group.visible || !x) return
     if (this.serial !== x.serial) {
       this.serial = x.serial

@@ -74,23 +74,26 @@ export class IntegrityHUD {
       percent(shot.armor) +
       '　 WEAKPOINT ' +
       percent(shot.progress)
+    const beast = d.titan.creature
     const g = this.body.getContext('2d')!
     g.setTransform(2, 0, 0, 2, 0, 0)
     g.clearRect(0, 0, 72, 124)
     g.font = 'bold 11px sans-serif'
     g.textAlign = 'center'
-    for (const [id, x, y, w, h] of segments) {
-      let z = d.get(id)
-      if (id === 'Chest')
-        for (const key of ['Chest Lower', 'Chest Upper', 'Chest L', 'Chest R'])
-          if (d.get(key).level > z.level) z = d.get(key)
-      const core = id === 'Head' ? 'Final' : id === 'Chest' ? 'Primary' : id === 'Spine' ? 'Secondary' : ''
-      const open = core && d.open(core) && !d.get(core).detached
-      g.fillStyle = open ? '#68ffe2' : colors[z.level]
-      g.fillRect(x, y, w, h)
-      g.fillStyle = z.detached ? 'white' : '#131f22'
-      g.fillText(open ? '◆' : glyph[z.level], x + w / 2, y + h / 2 + 4)
-    }
+    this.body.hidden = !!d.titan.creature
+    if (!d.titan.creature)
+      for (const [id, x, y, w, h] of segments) {
+        let z = d.get(id)
+        if (id === 'Chest')
+          for (const key of ['Chest Lower', 'Chest Upper', 'Chest L', 'Chest R'])
+            if (d.get(key).level > z.level) z = d.get(key)
+        const core = id === 'Head' ? 'Final' : id === 'Chest' ? 'Primary' : id === 'Spine' ? 'Secondary' : ''
+        const open = core && d.open(core) && !d.get(core).detached
+        g.fillStyle = open ? '#68ffe2' : colors[z.level]
+        g.fillRect(x, y, w, h)
+        g.fillStyle = z.detached ? 'white' : '#131f22'
+        g.fillText(open ? '◆' : glyph[z.level], x + w / 2, y + h / 2 + 4)
+      }
     this.info.textContent =
       'T　' +
       (scan ? 'SCAN  ' + s.scanTime.toFixed(1) : s.cooldown ? Math.ceil(s.cooldown) + ' s' : 'SCANNER') +
@@ -109,7 +112,7 @@ export class IntegrityHUD {
     if (z && (!scan || s.inRange(z))) {
       const variant = d.boss.model !== 'stone'
       const inner =
-        variant && z.id === 'Chest Lower'
+        d.titan.creature || (variant && z.id === 'Chest Lower')
           ? undefined
           : Object.keys(gates).find((k) => gates[k].includes(z.id))
       const specific: Record<string, string> = variant
@@ -138,12 +141,14 @@ export class IntegrityHUD {
         (eff * c.w.breakScale).toFixed(2) +
         (z.plate ? '　' + z.dimensions.z.toFixed(2) + ' m' : '')
       if (inner) detail += '\n' + inner + '  ' + Math.ceil(d.get(inner).durability) + '  ' + s.status(inner)
-      detail += '\n' + (specific[z.type] ?? effects[z.type] ?? '구조 약화')
+      detail +=
+        '\n' +
+        (beast ? 'W / S 경로 · 금색 고리에서 공격' : (specific[z.type] ?? effects[z.type] ?? '구조 약화'))
     }
     this.detail.textContent = detail
     const danger = [p.climb.current, p.climb.target, p.hook.anchor]
       .map((a) => a?.owner && d.zones.get(a.owner))
-      .find((k) => k && k.level >= 3)
+      .find((k) => k && !k.customHP && k.level >= 3)
     el('breakInfo').textContent = danger
       ? '⚠ ARMOR COLLAPSING　' + (danger.delay ? danger.delay.toFixed(1) + ' s  ·  이탈' : '균열 위험')
       : s.ready
@@ -152,7 +157,7 @@ export class IntegrityHUD {
           ? s.notice
           : ''
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    if (!scan && c.ai.level !== 'NOVICE' && s.noticeTime <= 0) return
+    if (!beast && !scan && c.ai.level !== 'NOVICE' && s.noticeTime <= 0) return
     if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
       canvas.width = innerWidth
       canvas.height = innerHeight
@@ -173,6 +178,17 @@ export class IntegrityHUD {
       }
       ctx.fillStyle = color
       ctx.fillText(txt, x, y)
+    }
+    if (beast) {
+      const a = p.climb.current
+      if (a?.forward && a.reachable(a.forward))
+        marker(a.forward.world, 'W  ›  ' + a.forward.owner, '#79ffe3', true)
+      if (a?.back && a.reachable(a.back)) marker(a.back.world, 'S ‹', '#ffc869', true)
+      if (!p.climb.active && !p.hook.connected && !p.hook.firing) {
+        const entry = beast.entry()
+        if (entry && entry.world.distanceTo(p.position) < 40)
+          marker(entry.world, 'F   ' + entry.route + ' · ' + entry.owner, '#8affea', true)
+      }
     }
     for (const a of p.climb.anchors) {
       if (!a.active || a.world.distanceToSquared(p.position) > 35 ** 2) continue

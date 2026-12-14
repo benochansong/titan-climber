@@ -105,6 +105,7 @@ export class FractureFX {
   }
   update(dt: number) {
     const { d } = this.system
+    if (d.titan.creature) return
     this.dust -= dt
     for (const [z, m] of this.cracks) {
       m.visible = z.level > 0 && !(z.plate && z.detached)

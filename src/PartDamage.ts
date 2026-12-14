@@ -50,7 +50,7 @@ export function momentum(speed: number, weight: number) {
   return MathUtils.clamp(1 + (k - 1) * weight, 1, 3)
 }
 export class PartDamage {
-  readonly zones = new Map<string, Zone>()
+  zones = new Map<string, Zone>()
   private recent = new Map<number, Set<string>>()
   boss = stone
   blocked = new Set<string>()
@@ -115,6 +115,7 @@ export class PartDamage {
     }
   }
   open(id: string): boolean {
+    if (this.titan.creature) return this.titan.creature.open(id)
     if (this.boss !== stone) {
       if (id === 'Chest') return devices.every((n) => this.get(n).detached)
       if (id === 'Primary') return this.open('Chest') && this.get('Chest').detached
@@ -123,6 +124,7 @@ export class PartDamage {
     return !gates[id] || gates[id].every((k) => this.get(k).detached)
   }
   zone(h: Impact) {
+    if (this.titan.creature) return this.get(h.panel ?? this.titan.creature.layer(h.part.name))
     const l = h.local,
       id =
         h.panel ??
@@ -156,7 +158,7 @@ export class PartDamage {
     if (z.level > 0) return 'CRACKED_SURFACE'
     if (z.joint) return 'JOINT'
     if (['Chest', 'Head', 'Back'].includes(z.id)) return 'ARMORED_CORE'
-    return z.plate ? 'ARMOR' : 'STONE'
+    return z.armor ? 'ARMOR' : 'STONE'
   }
   cast(origin: Vector3, dir: Vector3, range: number) {
     const end = tmp.copy(dir).multiplyScalar(range).add(origin)
@@ -199,6 +201,12 @@ export class PartDamage {
   }
   private bonus(z: Zone, s: Strike) {
     if (this.boss === stone) return 1
+    if (z.customHP) {
+      if (s.weapon === 'HAMMER' || s.weapon === 'BOMB') return z.armor || z.joint ? 1.85 : 1
+      if (s.weapon === 'PISTOL') return z.joint || s.technique !== 'GROUND' ? 1.65 : 1
+      if (s.weapon === 'BLADE' && (z.core || z.level)) return 1.65
+      if (s.weapon === 'RIFLE' && s.technique !== 'GROUND') return 1.55
+    }
     const table = this.boss.efficiency
     if (s.weapon === 'RIFLE' && (z.core || devices.includes(z.id))) return table.RIFLE
     if (s.weapon === 'PISTOL' && (devices.includes(z.id) || z.type === 'Forearm')) return table.PISTOL

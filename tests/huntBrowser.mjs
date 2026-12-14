@@ -1,3 +1,4 @@
+import { creatures } from './creatureBrowser.mjs'
 import assert from 'node:assert/strict'
 import { variantPilot } from './variantPilot.mjs'
 import { pilot } from './missionPilot.mjs'
@@ -357,7 +358,7 @@ export async function huntBrowser(page, shot) {
   assert.equal(save.paid.length, 3)
   assert.ok(save.unlocked.includes('storm'))
   await page.click('#hunt')
-  assert.ok(await page.locator('.cards button').nth(3).isDisabled())
+  await creatures(page, shot)
   await shot('archive')
   await click('guardian')
   await click('brief')

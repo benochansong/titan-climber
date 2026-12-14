@@ -117,12 +117,15 @@ export class HuntStage {
     hunt.subscribe(({ type, phase }) => {
       if (type === 'ON_BOSS_INTRO_END') {
         this.reveal()
+        if (g.beast) g.beast.intro = 1
         titan.kneel = 0
         titan.update(0, undefined, g.ai)
         this.light(1)
         view.camera.fov = 62
         view.threat = 0
         view.reset(player)
+        const entry = g.beast?.entry()
+        if (entry) view.track(player, entry.world)
         g.input.reset()
       }
       if (type === 'ON_BOSS_PHASE_CHANGED' && phase < 5) {
@@ -229,6 +232,28 @@ export class HuntStage {
     let safe = false
     switch (h.state) {
       case 'BOSS_INTRO': {
+        const b = this.g.beast
+        if (b) {
+          const k = u / h.boss.intro
+          b.intro = smooth(k, 0.08, 0.63)
+          t.update(0, undefined, ai)
+          const angle = view.reduced ? 0.5 : 0.2 + 0.96 * (1 - smooth(k, 0.12, 0.97)),
+            r = (b.dragon ? 81 : 73) - k * 11
+          cam.position.set(Math.sin(angle) * r, (b.dragon ? 9 : 31) - k * 7, -Math.cos(angle) * r)
+          if (b.ice) {
+            cam.position.multiplyScalar(1.53)
+            cam.position.y += 12
+          }
+          if (b.mech) {
+            cam.position.y += 20
+            cam.position.z -= 22
+          }
+          cam.lookAt(0, b.altitude * (0.65 + 0.35 * k) * t.root.scale.y, -4)
+          if (Math.floor(u * 6) !== Math.floor((u - dt) * 6) && k < 0.7)
+            world.burst(b.legs[Math.floor(u * 6) % b.legs.length].foot.motion.position)
+          if (k > 0.55 && k - dt / h.boss.intro <= 0.55) this.g.sound.event('ROAR')
+          break
+        }
         if (t.variant !== 'stone' && !this.hidden.size) {
           for (const o of this.g.terrain.objects)
             if (o.pos.z > 10) {
@@ -277,7 +302,11 @@ export class HuntStage {
         t.kneel = smooth(time, 0, 0.38)
         t.fall = smooth(time, t.variant === 'iron' ? 0.44 : 0.34, t.variant === 'magma' ? 0.79 : 0.87)
         if (t.variant !== 'stone' && time < 0.8 && Math.floor(u * 10) !== Math.floor((u - dt) * 10))
-          world.burst(t.variant === 'iron' ? t.chest.motion.position : t.head.motion.position, false)
+          world.burst(
+            this.g.beast?.body.motion.position ??
+              (t.variant === 'iron' ? t.chest.motion.position : t.head.motion.position),
+            false,
+          )
         t.update(dt, undefined, ai)
         this.light(1 - smooth(time, 0.09, 0.79))
         this.dust(u - 3, dt)
@@ -288,7 +317,7 @@ export class HuntStage {
         p.update(dt, i, view.yaw)
         view.update(dt, p, i)
         const v = this.target.copy(p.position).sub(ai.position).applyAxisAngle(up, -ai.yaw)
-        if (h.escaped && time > 0.5) this.tableau(0.92)
+        if (!this.g.beast && h.escaped && time > 0.5) this.tableau(0.92)
         safe =
           (!p.climb.active &&
             !p.hook.connected &&
@@ -300,7 +329,10 @@ export class HuntStage {
       }
       case 'VICTORY': {
         const pull = view.reduced ? 1 : smooth(u, 0, h.boss.victory)
-        this.tableau(0.92 + 0.45 * pull)
+        if (this.g.beast) {
+          cam.position.copy(ai.position).add(this.target.set(38 + 20 * pull, 24, 39 + 18 * pull))
+          cam.lookAt(this.g.beast.body.motion.position)
+        } else this.tableau(0.92 + 0.45 * pull)
         break
       }
     }

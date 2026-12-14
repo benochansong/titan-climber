@@ -171,7 +171,8 @@ export class PlayerController {
         v.copy(climb.normal).multiplyScalar(3.9)
         v.y = input.jump ? 2 : 0
         const point = climb.current ?? climb.target
-        if (point) v.add(this.direction.copy(point.velocity).clampLength(0, 6))
+        if (point)
+          v.add(this.direction.copy(point.velocity).clampLength(0, point.titanId === 'storm' ? 35 : 6))
         s.release()
         climb.detach()
         fsm.enter('DETACHING')
@@ -181,7 +182,8 @@ export class PlayerController {
       const stunned =
         this.state === 'LANDING' &&
         fsm.duration < (s.lastImpact > config.health.safeSpeed ? survival.landingStun : 0.16)
-      const speed = stunned || s.bag.remaining ? 0 : (input.run ? c.run : c.walk) * s.combatSpeed
+      const speed =
+        stunned || s.bag.remaining ? 0 : (input.run ? c.run : c.walk) * s.environmentSpeed * s.combatSpeed
       const k = 1 - Math.exp(-dt * (fsm.airborne ? 1.3 : c.response))
       v.x += (dir.x * speed - v.x) * k
       v.z += (dir.z * speed - v.z) * k

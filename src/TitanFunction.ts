@@ -42,6 +42,11 @@ export class TitanFunction {
   update(d: PartDamage, time: number) {
     this.disabled.clear()
     if (d.boss.model !== 'stone') for (const z of d.zones.values()) if (!z.durability) this.disabled.add(z.id)
+    if (d.titan.creature) {
+      this.walk = d.titan.creature.mobility
+      this.recovery = 1 + (1 - this.walk) * 0.25
+      return
+    }
     const harm = (id: string) => [0, 0.08, 0.35, 0.7, 1][d.get(id).level]
     const prev = this.knees
     let feet = 0,
