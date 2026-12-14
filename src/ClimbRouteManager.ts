@@ -1,3 +1,4 @@
+import { locate, plates, anchorOwner } from './Structure'
 import { Vector3, Raycaster } from 'three'
 import { bronze, gold, Sculpt, type XYZ } from './art'
 import { ClimbAnchor, type Kind, type Route, type Surface } from './ClimbAnchor'
@@ -14,7 +15,7 @@ export function buildRoutes(parts: Part[]) {
     chest = part('Chest'),
     head = part('Head'),
     neck = part('Neck')
-  const art = new Map(parts.map((p) => [p, new Sculpt()]))
+  const art = new Map<string, { p: Part; b: Sculpt; owner: string }>()
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R',
       limb = (name: string) => part(side + ' ' + name)
@@ -51,6 +52,16 @@ export function buildRoutes(parts: Part[]) {
         if (hit) position.z = n.z * Math.max(Math.abs(z), Math.abs(hit.point.z) + 0.095)
       }
       const p = bone.worldToLocal(position)
+      const plate = plates[locate(bone.name, p).replace(/^[LR] /, '')]
+      if (
+        plate &&
+        Math.abs(n.z) > 0.95 &&
+        Math.sign(plate[0][2]) === Math.sign(n.z) &&
+        Math.abs(p.x - plate[0][0] * (bone.name.startsWith('L ') ? -1 : 1)) < plate[1][0] * 0.5 + 0.1 &&
+        Math.abs(p.y - plate[0][1]) < plate[1][1] * 0.5 + 0.1
+      ) {
+        p.z = n.z * Math.max(Math.abs(p.z), Math.abs(plate[0][2]) + plate[1][2] / 2 + 0.066)
+      }
       const a = new ClimbAnchor(route + side + '-' + anchors.length, bone, p, n, route, kind, surface)
       anchors.push(a)
       return a
@@ -174,7 +185,9 @@ export function buildRoutes(parts: Part[]) {
   }
   // Bake all ledges per bone, including physical footholds below resting centers.
   for (const a of anchors) {
-    const builder = art.get(a.part as Part)!,
+    const owner = anchorOwner(a)
+    if (!art.has(owner)) art.set(owner, { p: a.part as Part, b: new Sculpt(), owner })
+    const builder = art.get(owner)!.b,
       n = a.localNormal,
       p = a.local
     const rot: XYZ = [0, Math.atan2(n.x, n.z), 0]
@@ -193,10 +206,13 @@ export function buildRoutes(parts: Part[]) {
       builder.box(0x93ffcf, at(-1, 1.19), [1.11, 0.045, 0.041], rot, true)
     }
   }
-  for (const [p, b] of art) {
+  for (const { p, b, owner } of art.values()) {
     const offset = p.children.length
     b.bake(p)
-    for (const mesh of p.children.slice(offset)) mesh.name = 'Climbing surface'
+    for (const mesh of p.children.slice(offset)) {
+      mesh.name = 'Climbing surface'
+      mesh.userData.owner = owner
+    }
   }
   return anchors
 }

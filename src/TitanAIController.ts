@@ -108,6 +108,12 @@ export class TitanAIController {
   ) {
     this.selector = new BehaviorSelector(terrain)
   }
+  get body() {
+    return this.selector.body
+  }
+  get power() {
+    return this.strength * (this.action ? this.body.force(this.action.a.id, this.action.choice.side) : 1)
+  }
   get level() {
     return this.player.survival.difficulty
   }
@@ -179,11 +185,18 @@ export class TitanAIController {
     this.action = new Action(
       ++this.serial,
       c,
-      Math.max(0.55, a.warning * rule.warning * this.warningScale),
-      a.recovery * rule.rest,
+      Math.max(
+        0.55,
+        a.warning *
+          rule.warning *
+          this.warningScale *
+          (1 + this.body.limb(c.side).arm * (a.kind === 'contact' ? 0.23 : 0)),
+      ),
+      a.recovery * rule.rest * this.body.recovery,
       this.titan,
       r,
     )
+    if (a.id === 'RAMPAGE_CHARGE') this.action.end.lerp(this.action.origin, 1 - this.body.travel)
     this.emit('ON_ATTACK_SELECTED')
     this.state = 'TELEGRAPH'
     this.emit('ON_ATTACK_TELEGRAPH')
@@ -299,7 +312,7 @@ export class TitanAIController {
     } else if (this.automatic && r && this.time >= this.until) {
       const search = this.state === 'PATROL' || this.state === 'SEARCHING'
       const angle = search ? 0.36 : MathUtils.clamp(Math.atan2(r.local.x, r.local.z), -0.42, 0.42)
-      if (search || r.zone === 'GROUND') this.yaw += angle * dt
+      if (search || r.zone === 'GROUND') this.yaw += angle * dt * this.body.turn
       const speed =
         this.state === 'APPROACHING'
           ? 1.85
@@ -309,7 +322,7 @@ export class TitanAIController {
               ? -0.75
               : 0
       const dest = this.direction
-        .set(0, 0, speed * dt)
+        .set(0, 0, speed * dt * this.body.walk * (1 - this.body.bend))
         .applyAxisAngle(up, this.yaw)
         .add(this.position)
       if (this.terrain.clear(dest)) this.position.copy(dest)
@@ -322,6 +335,7 @@ export class TitanAIController {
     if (this.state === 'DORMANT' || this.state === 'DEFEATED' || dt <= 0) return
     dt *= this.speed
     this.time += dt
+    this.body.step(dt, this.time)
     this.recoil *= Math.exp(-dt * 7)
     this.shock = Math.max(0, this.shock - dt * 9)
     this.attention = Math.max(0, this.attention - dt * 0.28)

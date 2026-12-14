@@ -31,7 +31,8 @@ export class TitanController {
   showcase(value: boolean) {
     this.preview = value
     for (const part of this.parts)
-      for (const child of part.children) if (child.name === 'Climbing surface') child.visible = !value
+      for (const child of part.children)
+        if (child.name === 'Climbing surface') child.visible = !value && !child.userData.disabled
   }
   private joint(parent: T.Group, name: string, p: XYZ) {
     const part = new Part(parent, name, p, this.random)

@@ -106,7 +106,7 @@ export const weapons = [
     combo: [1, 1.2, 1.45],
     speed: 0,
     momentum: 1,
-    breakScale: 1.3,
+    breakScale: 1.4,
     hands: 2,
     condition: '공중 돌진 · 관성 최대 ×3',
   },

@@ -1,3 +1,4 @@
+import { TitanFunction, arms } from './TitanFunction'
 import { Vector3 } from 'three'
 import { attacks, behavior, type Attack, type AttackId, type Zone } from './TitanAIConfig'
 import type { TitanController } from './TitanController'
@@ -99,6 +100,7 @@ export class Perception {
 }
 export type Choice = { a: Attack; score: number; reason: string; plan?: Plan; side: number; joint: string }
 export class BehaviorSelector {
+  body = new TitanFunction()
   recent: AttackId[] = []
   cooldown = new Map<AttackId, number>()
   disabled = new Map<string, number>()
@@ -113,7 +115,11 @@ export class BehaviorSelector {
   }
   evaluate(a: Attack, r: Reading, t: TitanController, forced = false): Choice | undefined {
     let side = r.side
-    const target = this.joint(a, r)
+    if (!this.body.allowed(a.id, side)) {
+      if (!arms.has(a.id) || !this.body.allowed(a.id, -side)) return
+      side *= -1
+    }
+    const target = this.joint(a, r, side)
     if (!forced) {
       if (
         !a.targets[r.zone] ||
@@ -201,6 +207,14 @@ export class BehaviorSelector {
           a.id === 'LEG_SHAKE')
       )
         c.score += attention * 3
+      const body = this.body
+      if (
+        ((body.chest && r.zone === 'UPPER_BODY') || (body.head && r.zone === 'HEAD')) &&
+        ['SWEEPING_HAND', 'HEAD_THRASH', 'BODY_SHAKE'].includes(a.id)
+      )
+        c.score += body.guard * 28
+      if (body.knees === 2 && arms.has(a.id)) c.score += 18
+      c.score *= 0.5 + 0.5 * body.force(a.id, c.side)
       const learned = sense.bias(a, r) * rules.learn
       const repeat = this.recent.indexOf(a.id)
       c.score += learned + (repeat < 0 ? 0 : -36 / repeat) + (follow === a.id ? 46 : 0)

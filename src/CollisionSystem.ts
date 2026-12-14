@@ -16,6 +16,12 @@ export class CollisionSystem {
     this.feet = meshes.filter((m) => m.userData.solid || m.parent?.name.endsWith('Ankle'))
     for (const m of meshes) m.geometry.computeBoundingBox()
   }
+  register(m: T.Mesh, solid = false) {
+    m.geometry.computeBoundingBox()
+    this.meshes.push(m)
+    this.inner.push(m)
+    if (solid) this.feet.push(m)
+  }
   obstruction(from: T.Vector3, to: T.Vector3, margin = 0.03) {
     const len = this.dir.subVectors(to, from).length()
     if (len <= margin) return

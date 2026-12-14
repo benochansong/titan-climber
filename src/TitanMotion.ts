@@ -77,7 +77,7 @@ export function pose(ai: TitanAIController) {
     ai.state === 'EXHAUSTED'
       ? 0.08 * Math.sin(Math.PI * Math.min(1, (ai.until - ai.time) / (2.15 * ai.rules.rest)))
       : 0
-  const crouch = fist
+  const actionCrouch = fist
     ? 1.05 * (blend - 0.68 * snap)
     : kneel
       ? 0.82 * snap + 0.26 * blend * smooth(u, 0.4, 1)
@@ -88,7 +88,9 @@ export function pose(ai: TitanAIController) {
           : terrain
             ? 0.27 * blend
             : rest
-  const walk = Math.sin(ai.stride) * ai.pace
+  const body = ai.body,
+    crouch = Math.max(actionCrouch, 1.05 * body.bend)
+  const walk = Math.sin(ai.stride) * ai.pace * (1 - body.bend)
   pelvis.position.x = 0.27 * walk - (foot ? s * 0.65 * snap : 0)
   pelvis.position.y = 13.2 - 11.2 * (1 - Math.cos(crouch)) - 0.08 * walk * walk
   pelvis.rotation.y = 0.052 * walk + (whole ? 0.105 * tremor : spin ? 0.22 * s * swing : 0)
@@ -124,20 +126,39 @@ export function pose(ai: TitanAIController) {
     torso.rotation.y += s * 0.52 * Math.sin(u * 2 * Math.PI) * swing
     torso.rotation.z += s * (0.09 * snap - 0.31 * swing)
   }
+  torso.rotation.y *= body.shake
+  torso.rotation.z *= body.shake
+  torso.rotation.x += 0.15 * body.bend + (body.chest ? 0.06 : 0)
+  if (body.knees === 1) {
+    pelvis.position.x += body.side * body.bend * 0.65
+    torso.rotation.z -= body.side * body.bend * 0.095
+  }
+  if (body.head) neck.rotation.x += 0.17
   for (const b of t.sides) {
+    const limb = body.limb(b.s)
     const { arm, fore, hand, thigh, knee, foot: ankle, shin } = b
     const chosen = b.s === s
-    const gait = walk * b.s
+    const gait = walk * b.s * (1 - limb.leg * 0.74)
     const high = foot && chosen ? snap * (deep ? 1.18 : 0.93) : 0
     const kick = chosen && (id === 'LEG_SHAKE' || (breaker && lower.test(joint))) ? 1 : 0
     const lift = Math.max(gait, 0) * 0.29 + kick * (0.31 * blend + 0.17 * tremor)
     const bend = crouch + lift + high
-    const stride = (charge ? 0.39 : 0.14) * Math.cos(ai.stride) * b.s * ai.pace
+    const stride =
+      (charge ? 0.39 : 0.14) * Math.cos(ai.stride) * b.s * ai.pace * (1 - 0.73 * limb.leg) * (1 - body.bend)
     thigh.rotation.x = stride - bend + (whole ? 0.1 * tremor : 0)
     thigh.rotation.z = kick * s * (0.21 * blend + 0.24 * tremor)
     knee.rotation.x = 1.91 * bend
+    if (limb.knee) {
+      thigh.rotation.x += 0.64 * body.bend
+      knee.rotation.x -= 1.2 * body.bend
+    }
     shin.rotation.x = 0
-    ankle.rotation.x = -thigh.rotation.x - knee.rotation.x
+    if (limb.knee && body.bend > 0) {
+      const angle = thigh.rotation.x + knee.rotation.x
+      const rise = pelvis.position.y - 0.8 - 5.1 * Math.cos(thigh.rotation.x) - Math.cos(angle) - 1.15
+      shin.rotation.x = (Math.acos(MathUtils.clamp(rise / 5.1, -1, 1)) - angle) * Math.min(1, body.bend * 4)
+    }
+    ankle.rotation.x = -thigh.rotation.x - knee.rotation.x - shin.rotation.x
     ankle.position.y = -5.1 + 0.08 * walk * walk
     const attackArm = chosen && (sweep || whip || fist)
     const limit =
@@ -186,12 +207,22 @@ export function pose(ai: TitanAIController) {
         goal.z = Math.max(4.8, goal.z + 1)
         goal.applyAxisAngle(up, x.yaw).add(x.origin)
       }
-      reach(arm, fore, goal, s, blend)
+      goal.x += limb.hand * s * 1.7
+      reach(arm, fore, goal, s, blend * (1 - limb.drop * 0.42))
       hand.rotation.z *= 1 - blend
+    }
+    const drop = limb.drop
+    if (drop > 0) {
+      arm.scale.y = MathUtils.lerp(arm.scale.y, 1, drop)
+      hand.scale.y = 1 / arm.scale.y
+      arm.rotation.z = MathUtils.lerp(arm.rotation.z, b.s * 0.09, drop)
+      arm.rotation.x = MathUtils.lerp(arm.rotation.x, 0.09 * Math.sin(ai.time * 1.4), drop)
+      fore.rotation.x = MathUtils.lerp(fore.rotation.x, -0.13, drop)
     }
   }
   if (spin && x?.done) root.rotation.y = ai.yaw
-  for (const core of t.weakPoints) core.scale.multiplyScalar(1 + snap * 1.44 + swing * 0.32)
+  for (const core of t.weakPoints)
+    core.scale.multiplyScalar((1 + snap * 1.44 + swing * 0.32) * (body.power ? 1 : 0.45))
 }
 
 export class BodyMotion {

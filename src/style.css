@@ -17,7 +17,8 @@ body {
   margin: 0;
   overflow: hidden;
 }
-canvas,
+#world,
+#scan,
 #menu,
 #hud,
 #shade {
@@ -685,6 +686,7 @@ dialog label {
   white-space: pre;
 }
 #gear {
+  white-space: normal;
   bottom: 17%;
   min-width: 185px;
   padding: 9px 12px;
@@ -799,5 +801,78 @@ dialog[open] {
   }
   #impact {
     font-size: 14px;
+  }
+}
+
+#scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+header small:last-child {
+  display: block;
+  font-size: 12px;
+  line-height: 2;
+  letter-spacing: 0.11em;
+  color: #fff4dc;
+}
+#integrity {
+  position: absolute;
+  top: 36%;
+  left: 3.4%;
+  width: 218px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 76px auto;
+  padding: 10px 8px;
+  background: linear-gradient(90deg, #04141edb, transparent);
+  border-left: 2px solid #7acdc3;
+  font-size: 14px;
+  letter-spacing: 0.07em;
+  white-space: pre;
+  line-height: 1.55;
+}
+#integrity canvas {
+  width: 65px;
+}
+#integrity div:first-of-type {
+  color: #a5ffec;
+}
+#integrity div:last-child:not(:empty) {
+  grid-column: span 2;
+  padding-top: 8px;
+  font-size: 12px;
+  color: #ffdf9f;
+}
+#breakInfo {
+  position: absolute;
+  top: 33%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #ffdf98;
+  letter-spacing: 0.1em;
+  background: linear-gradient(90deg, transparent, #09151edd 16% 84%, transparent);
+  padding: 6px 45px;
+  font-size: 17px;
+}
+#breakInfo:empty {
+  display: none;
+}
+@media (max-height: 720px) {
+  #integrity {
+    transform-origin: top left;
+    transform: scale(0.81);
+    top: 37%;
+  }
+  #breakInfo {
+    top: 39%;
+  }
+}
+@media (max-height: 580px) {
+  #integrity {
+    transform: scale(0.65);
+    top: 40%;
   }
 }

@@ -1,3 +1,5 @@
+import { FractureFX } from './FractureFX'
+import { IntegrityHUD } from './IntegrityHUD'
 import { CombatSystem } from './CombatSystem'
 import { CombatEffects } from './CombatEffects'
 import { CombatHUD } from './CombatHUD'
@@ -44,6 +46,8 @@ export class GameEngine {
   hookHUD = new GrappleHUD()
   drills = new GrappleTraining()
   sound = new Soundscape()
+  fractureFX = new FractureFX(this.combat.destruction, this.world, this.view, this.sound)
+  integrity = new IntegrityHUD(this.combat, this.view)
   mode: Mode = 'title'
   canvas = el('world') as HTMLCanvasElement
   renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' })
@@ -65,10 +69,25 @@ export class GameEngine {
       }
       if (
         this.practice.lesson &&
+        this.practice.lesson <= 10 &&
         ((k === 'KeyT' && !this.debug?.visible) || (k === 'Enter' && this.practice.passed))
       ) {
         if (k === 'Enter')
           (el('training') as HTMLSelectElement).selectedIndex = 9 + (this.practice.lesson % 10)
+        this.change('play', true)
+        return
+      }
+      if (k === 'KeyT' && !this.debug?.visible) {
+        this.combat.destruction.scan()
+        return
+      }
+      if (
+        !this.debug?.visible &&
+        this.practice.lesson > 10 &&
+        (k === 'KeyY' || (k === 'Enter' && this.practice.passed))
+      ) {
+        if (k === 'Enter')
+          (el('training') as HTMLSelectElement).selectedIndex = 19 + (this.practice.lesson % 10)
         this.change('play', true)
         return
       }
@@ -121,7 +140,12 @@ export class GameEngine {
     })
     this.player.climb.limbs.onLand = (p) => this.world.burst(p, false)
     this.terrain.root.visible = false
-    this.world.scene.add(this.terrain.root, this.titan.root, this.player.model.root)
+    this.world.scene.add(
+      this.combat.destruction.debris.root,
+      this.terrain.root,
+      this.titan.root,
+      this.player.model.root,
+    )
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     const resize = () => {
@@ -155,8 +179,11 @@ export class GameEngine {
     this.input.reset()
     this.accumulator = 0
     if (mode === 'title' || mode === 'dead' || restart) {
-      this.combat.reset()
+      if (restart)
+        this.player.survival.difficulty = (el('difficulty') as HTMLSelectElement).value as Difficulty
+      if (mode !== 'dead') this.combat.reset()
       this.combatFX.reset()
+      this.fractureFX.update(0)
       this.ai.stop()
       this.effects.update(this.ai)
       this.sound.reset()
@@ -171,7 +198,6 @@ export class GameEngine {
       this.view.intro()
     }
     if (restart) {
-      this.player.survival.difficulty = (el('difficulty') as HTMLSelectElement).value as Difficulty
       if (this.player.survival.difficulty === 'NOVICE') (el('assist') as HTMLInputElement).checked = true
       this.titan.showcase(false)
       this.sound.reset()
@@ -244,6 +270,7 @@ export class GameEngine {
       this.player.update(this.step, this.input, this.view.yaw)
       this.combat.after(this.step)
       this.combatFX.update(this.step)
+      this.fractureFX.update(this.step)
       if (this.combat.action?.strike.technique === 'THUNDER_DIVE') this.view.threat = 10
       if (this.combat.recoil) this.view.shake = Math.max(0.035, this.view.shake)
       this.view.update(this.step, this.player, this.input)
@@ -266,13 +293,20 @@ export class GameEngine {
       this.titan.update(dt * 0.24)
       this.view.intro()
     } else if (this.mode === 'play') {
-      const delta = dt * (this.player.hook.slow > 0 ? grapple.slow : 1)
+      const delta =
+        dt *
+        (this.player.hook.slow > 0
+          ? grapple.slow
+          : !this.view.reduced && this.combat.destruction.slow > 0
+            ? 0.48
+            : 1)
       const stop = this.view.reduced ? 0 : Math.min(this.combat.freeze, delta)
       this.combat.freeze = Math.max(0, this.combat.freeze - delta)
       this.advance(delta - stop)
       this.rope.update(delta)
       if (this.mode === 'play') {
         this.hud.update(this.player, this.ai)
+        this.integrity.update()
         this.hookHUD.update(this.player, this.view)
         this.combatHUD.update()
         el('lesson').textContent = this.practice.label || this.drills.label

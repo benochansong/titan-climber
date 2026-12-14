@@ -2,7 +2,9 @@ import { Matrix4, Vector3, Box3, MathUtils } from 'three'
 import { TitanBodyPart } from './TitanBodyPart'
 import type { TitanController } from './TitanController'
 import type { CollisionSystem } from './CollisionSystem'
-import { weapons, type Equipment, type Strike } from './CombatConfig'
+import { weapons, type Strike } from './CombatConfig'
+import { Zone, locate, gates, tuning } from './Structure'
+import type { Difficulty } from './SurvivalConfig'
 const surfaces = {
   STONE: 1,
   ARMOR: 0.5,
@@ -15,6 +17,7 @@ const surfaces = {
 }
 export type Surface = keyof typeof surfaces
 export type Impact = {
+  panel?: string
   part: TitanBodyPart
   point: Vector3
   local: Vector3
@@ -45,81 +48,96 @@ export function momentum(speed: number, weight: number) {
   const k = speed >= 40 ? 3 : speed >= 30 ? 2.5 : speed >= 20 ? 2 : speed >= 10 ? 1.5 : speed >= 5 ? 1.2 : 1
   return MathUtils.clamp(1 + (k - 1) * weight, 1, 3)
 }
-class Zone {
-  titanId = 'guardian'
-  damage = 0
-  durability = 1000
-  attackable = true
-  defense = 0
-  factor = 1
-  lastSurface: Surface = 'STONE'
-  exposed = false
-  readonly modifiers: Partial<Record<Equipment, number>> = {}
-  constructor(
-    readonly id: string,
-    readonly part: TitanBodyPart,
-  ) {
-    if (/Chest|Shoulder|Pelvis/.test(id)) {
-      this.defense = 0.12
-      this.modifiers.HAMMER = 1.22
-    }
-    if (/Knee|Elbow/.test(id)) this.modifiers.HAMMER = 1.25
-    if (id === 'Head') this.factor = 1.12
-  }
-}
 export class PartDamage {
   readonly zones = new Map<string, Zone>()
   private recent = new Map<number, Set<string>>()
+  rules = tuning.NORMAL
+  onHit?: (z: Zone, hit: Hit, prev: number, h: Impact) => void
   constructor(
     readonly titan: TitanController,
     readonly collision: CollisionSystem,
   ) {
-    for (const part of titan.parts) {
-      const name = part.name
-      this.zones.set(name, new Zone(name, part))
-      if (name === 'Chest') this.zones.set('Spine', new Zone('Spine', part))
-      if (name.endsWith('Forearm') || name.endsWith('Ankle')) {
-        const sub = name.slice(0, 2) + (name.endsWith('Ankle') ? 'Foot' : 'Elbow')
-        this.zones.set(sub, new Zone(sub, part))
+    for (const p of titan.parts) {
+      const name = p.name,
+        side = name.slice(0, 2)
+      const extra =
+        name === 'Chest'
+          ? [
+              'Chest Lower',
+              'Chest Upper',
+              'Chest L',
+              'Chest R',
+              'Back',
+              'Spine',
+              'Secondary',
+              'Primary',
+              'Frame',
+              'Conduit',
+            ]
+          : name === 'Head'
+            ? ['Final']
+            : name.endsWith('Ankle')
+              ? [side + 'Foot']
+              : name.endsWith('Forearm')
+                ? [side + 'Elbow', side + 'Wrist']
+                : name.endsWith('Knee')
+                  ? [side + 'Patella']
+                  : name.endsWith('Shoulder')
+                    ? [side + 'Joint']
+                    : []
+      for (const id of [name, ...extra]) {
+        const z = new Zone(id, p)
+        this.zones.set(id, z)
+        if (z.plate) this.collision.register(z.plate)
       }
     }
+    for (const [child, parents] of Object.entries(gates))
+      this.get(child).center.copy(this.get(parents.at(-1)!).center)
+    this.get('Primary').center.set(0, 3.1, 3.55)
+    this.get('Final').center.set(0, 3.12, 2.74)
+    this.get('Spine').center.set(0, 1, -2.8)
   }
-  reset() {
+  get(id: string) {
+    return this.zones.get(id)!
+  }
+  reset(level: Difficulty = 'NORMAL') {
+    this.rules = tuning[level]
     this.recent.clear()
-    for (const z of this.zones.values()) {
-      z.damage = 0
-      z.durability = 1000
-      z.lastSurface = 'STONE'
-      z.exposed = false
-      z.attackable = true
-    }
+    for (const z of this.zones.values()) z.reset(this.rules)
+  }
+  open(id: string) {
+    return !gates[id] || gates[id].every((k) => this.get(k).detached)
   }
   zone(h: Impact) {
-    let name = h.part.name
-    if (name === 'Chest' && h.local.z < -1) name = 'Spine'
-    if (name.endsWith('Forearm') && h.local.y > -0.9) name = name.slice(0, 2) + 'Elbow'
-    if (name.endsWith('Ankle') && h.local.z > 1.85) name = name.slice(0, 2) + 'Foot'
-    return this.zones.get(name)!
-  }
-  surface(h: Impact, opening: boolean): Surface {
-    const id = this.zone(h).id,
-      l = h.local
-    for (const core of this.titan.weakPoints) {
-      if (core.parent !== h.part) continue
-      const radius = core.userData.size / 5
-      if (
-        Math.sign(l.z) !== Math.sign(core.position.z) ||
-        Math.hypot(l.x - core.position.x, l.y - core.position.y) > radius + 0.13
-      )
-        continue
-      if (id === 'Head') return opening ? 'HEAD_CORE' : 'ARMORED_CORE'
-      if (id === 'Chest' || id === 'Spine') return opening ? 'EXPOSED_CORE' : 'ARMORED_CORE'
-      return id.endsWith('Knee') ? 'JOINT' : 'ENERGY_CONDUIT'
+    const l = h.local,
+      id = h.panel ?? locate(h.part.name, l),
+      z = this.get(id)
+    // A contact saved before detachment (e.g. planted charge) cannot migrate through a plate.
+    if (h.panel || !z.detached) return z
+    const near = (k: string, r: number) => {
+      const c = this.get(k).center
+      return Math.sign(l.z) === Math.sign(c.z) && Math.hypot(c.x - l.x, c.y - l.y) <= r * this.rules.precision
     }
-    if (/Elbow|Knee|Neck|Ankle/.test(id)) return 'JOINT'
-    if (/Chest|Shoulder|Pelvis|Head|Forearm/.test(id)) return 'ARMOR'
-    if (Math.abs(Math.sin(l.x * 1.9 + l.y * 0.6)) < 0.16) return 'CRACKED_SURFACE'
-    return 'STONE'
+    const side = id.slice(0, 2)
+    if (id === 'Chest' && near('Primary', 2.04) && this.open('Primary')) return this.get('Primary')
+    if (id === 'Head' && near('Final', 1.28) && this.open('Final')) return this.get('Final')
+    if (id === 'Back')
+      return this.get(near('Secondary', 1.55) && !this.get('Secondary').detached ? 'Secondary' : 'Spine')
+    if (id === 'Chest Lower') return this.get('Frame')
+    if (id === 'Chest Upper') return this.get('Conduit')
+    if (id.endsWith('Shoulder') && near(side + 'Joint', 1.82)) return this.get(side + 'Joint')
+    if (id.endsWith('Knee') && near(side + 'Patella', 1.36)) return this.get(side + 'Patella')
+    return z
+  }
+  surface(h: Impact, _opening: boolean): Surface {
+    const z = this.zone(h)
+    if (z.id === 'Final') return 'HEAD_CORE'
+    if (z.core) return 'EXPOSED_CORE'
+    if (z.id === 'Conduit') return 'ENERGY_CONDUIT'
+    if (z.level > 0) return 'CRACKED_SURFACE'
+    if (z.joint) return 'JOINT'
+    if (['Chest', 'Head', 'Back'].includes(z.id)) return 'ARMORED_CORE'
+    return z.plate ? 'ARMOR' : 'STONE'
   }
   cast(origin: Vector3, dir: Vector3, range: number) {
     const end = tmp.copy(dir).multiplyScalar(range).add(origin)
@@ -129,6 +147,7 @@ export class PartDamage {
     if (!(part instanceof TitanBodyPart) || !hit.face) return null
     return {
       part,
+      panel: hit.object.userData.zone as string | undefined,
       point: hit.point,
       local: hit.point.clone().applyMatrix4(inv.copy(part.matrixWorld).invert()),
       localNormal: hit.face.normal.clone(),
@@ -150,6 +169,13 @@ export class PartDamage {
       const hit = this.cast(origin, dir, radius)
       if (hit && hit.part === part) out.push(hit)
     }
+    for (const z of this.zones.values()) {
+      if (!z.plate || z.detached) continue
+      const dir = z.center.clone().applyMatrix4(z.part.matrixWorld).sub(origin)
+      if (dir.length() > radius + 2.5) continue
+      const h = this.cast(origin, dir.normalize(), radius)
+      if (h?.panel === z.id) out.push(h)
+    }
     return out
   }
   resolve(
@@ -162,7 +188,16 @@ export class PartDamage {
     falloff = 1,
   ): Hit | undefined {
     const z = this.zone(h)
-    if (!z.attackable || z.durability <= 0) return
+    if (
+      !z.attackable ||
+      z.durability <= 0 ||
+      !this.open(z.id) ||
+      !Number.isFinite(s.base * s.penetration) ||
+      s.base <= 0 ||
+      s.penetration <= 0
+    )
+      return
+    if ((z.id === 'Final' || z.id === 'Primary') && s.technique === 'GROUND') return
     let seen = this.recent.get(s.serial)
     if (!seen) {
       if (this.recent.size >= 96) this.recent.delete(this.recent.keys().next().value!)
@@ -187,6 +222,8 @@ export class PartDamage {
       s.counter *
       (s.boost ? 1.35 : 1) *
       precision *
+      (opening && (z.core || z.plate) ? 1.25 : 1) *
+      ((z.level || z.core) && s.weapon === 'BLADE' ? 1.25 : z.level && s.weapon === 'SPEAR' ? 1.18 : 1) *
       z.factor *
       (z.modifiers[s.weapon] ?? 1) *
       (1 - z.defense) *
@@ -194,13 +231,14 @@ export class PartDamage {
       falloff
     if (!Number.isFinite(multiplier) || multiplier <= 0) return
     const damage = Math.max(1, Math.round(s.base * Math.min(12, multiplier)))
-    const before = z.durability
+    const prev = z.level,
+      before = z.durability
     z.damage += damage
     z.durability = Math.max(0, before - damage * s.penetration)
     z.lastSurface = surface
     z.exposed = weak > 1
-    const threshold = [750, 500, 250, 0].some((n) => before > n && z.durability <= n)
-    return {
+    const threshold = prev !== z.level
+    const hit: Hit = {
       ...s,
       titanId: z.titanId,
       partId: z.id,
@@ -216,5 +254,7 @@ export class PartDamage {
       threshold,
       remaining: z.durability,
     }
+    this.onHit?.(z, hit, prev, h)
+    return hit
   }
 }

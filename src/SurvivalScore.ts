@@ -1,4 +1,5 @@
 export class SurvivalScore {
+  destruction = 0
   combat = 0
   air = 0
   seconds = 0
@@ -19,6 +20,7 @@ export class SurvivalScore {
     const score =
       this.peak * 2.6 +
       Math.min(18, this.combat / 100) +
+      Math.min(18, this.destruction / 200) +
       Math.min(22, this.air / 70) +
       this.perfect * 6 +
       this.saves * 4 +
@@ -46,7 +48,9 @@ export class SurvivalScore {
       '\n공중 점수 ' +
       this.air +
       '　전투 점수 ' +
-      this.combat
+      this.combat +
+      '　파괴 ' +
+      this.destruction
     )
   }
 }

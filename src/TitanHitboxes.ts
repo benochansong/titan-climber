@@ -118,7 +118,7 @@ export class TitanHitboxes {
     if (id === 'HEAD_THRASH' && !/Head|Neck/.test(name)) scale = 0.13
     if (id === 'STONE_STOMP' && (!lower.test(name) || side !== x.choice.side)) scale = 0.62
     if (x.choice.plan && !direct) scale = 0.23
-    const k = ai.strength * scale * (0.84 + 0.36 * Math.min(1, a.acceleration.length() / 85))
+    const k = ai.power * scale * (0.84 + 0.36 * Math.min(1, a.acceleration.length() / 85))
     w.impulse = {
       id,
       serial: x.serial,
@@ -192,7 +192,7 @@ export class TitanHitboxes {
         ai.recentImpact = ai.time
         ai.pressure = Math.min(100, ai.pressure + 22)
         p.survival.damage(
-          x.a.damage * p.survival.rules.damage * ai.strength,
+          x.a.damage * p.survival.rules.damage * ai.power,
           x.choice.plan ? 'CRUSH_DAMAGE' : 'TITAN_ATTACK_DAMAGE',
         )
         if (!p.climb.active) {
@@ -200,7 +200,7 @@ export class TitanHitboxes {
             .subVectors(p.position, x.a.kind === 'quake' ? this.ground : x.center)
             .setY(0)
             .normalize()
-          p.velocity.addScaledVector(push, Math.min(9, x.a.shock * 0.18))
+          p.velocity.addScaledVector(push, Math.min(9, x.a.shock * 0.18 * ai.power))
         }
       }
       if (strike || hit) this.impulse(ai, x, hit)

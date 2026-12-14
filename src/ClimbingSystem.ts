@@ -44,9 +44,11 @@ export class ClimbingSystem {
     }
     return best
   }
-  attach(a: ClimbAnchor, p: Vector3) {
-    this.detach()
+  attach(a: ClimbAnchor, p: Vector3, retain = false) {
+    if (!a.active) return
+    this.detach(retain)
     this.target = a
+    this.retained = retain
     this.start.copy(p).addScaledVector(a.normal, -c.offset)
     this.normal.copy(a.normal)
     this.state = 'ATTACHING'
@@ -57,11 +59,20 @@ export class ClimbingSystem {
   get resting() {
     return this.current?.rest && !this.target && this.idle > 0.3
   }
-  detach() {
+  private retained = false
+  detach(retain = false) {
+    this.retained = false
     this.current = this.target = this.leap = undefined
     this.progress = this.buffer = this.idle = this.flight = this.catchBuffer = this.moveX = this.moveY = 0
     this.returning = false
-    this.limbs.clear()
+    if (retain) {
+      for (const k of this.limbs.contacts)
+        if (!k.anchor?.active) {
+          k.planted = false
+          k.anchor = undefined
+          k.part = undefined
+        }
+    } else this.limbs.clear()
   }
   choose(a: ClimbAnchor, x: number, y: number, jump = false, yaw = 0) {
     let score = 0.2,
@@ -208,6 +219,12 @@ export class ClimbingSystem {
             ? 'CLIMB_IDLE'
             : 'HANGING'
     }
+    if (this.retained && !this.current) {
+      for (const k of this.limbs.contacts)
+        if (k.planted && k.part) k.point.copy(k.local).applyMatrix4(k.part.matrixWorld)
+      return
+    }
+    this.retained = false
     this.limbs.update(this.current, this.target, this.progress, this.steps, this.state)
   }
 }

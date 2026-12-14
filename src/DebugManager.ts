@@ -54,7 +54,12 @@ export class DebugManager {
     })
     for (let j = 0; j < ai.hitboxes.spheres.length + 1; j++) this.shapes.add(new T.Mesh(wire, mat))
     this.shapes.visible = false
-    for (const mesh of p.collision.feet) this.group.add(new T.BoxHelper(mesh))
+    for (const mesh of p.collision.meshes)
+      if (p.collision.feet.includes(mesh) || mesh.userData.zone) {
+        const helper = new T.BoxHelper(mesh)
+        helper.userData.target = mesh
+        this.group.add(helper)
+      }
     const panel = this.panel,
       s = p.survival
     panel.id = 'tools'
@@ -150,6 +155,63 @@ export class DebugManager {
         })),
       ),
     )
+    const ds = combat.destruction,
+      part = document.createElement('select')
+    for (const id of combat.damage.zones.keys()) part.add(new Option(id))
+    part.value = 'Chest'
+    const pct = document.createElement('input')
+    pct.type = 'range'
+    pct.title = '남길 내구도 %'
+    pct.onchange = () => ds.reduce(part.value, Number(pct.value) / 100)
+    panel.append(part, pct)
+    const breakParts = (...ids: string[]) => {
+      for (const id of ids) ds.reduce(id)
+    }
+    btn('부위 파괴', () => breakParts(part.value))
+    btn('무릎', () => breakParts('R Knee'))
+    btn('양 무릎', () => breakParts('R Knee', 'L Knee'))
+    btn('팔 무력화', () => breakParts('R Elbow', 'L Elbow'))
+    btn('등 개방', () => breakParts('Back'))
+    btn('척추', () => breakParts('Spine', 'Secondary'))
+    btn('핵 노출', () => breakParts('Chest', 'Chest Lower'))
+    btn('보호막 해제', () => breakParts('Primary'))
+    btn('현재 지점 붕괴', () => breakParts((p.hook.anchor ?? p.climb.current)?.owner || ''))
+    btn('파편 전환', () => {
+      ds.debris.enabled = !ds.debris.enabled
+      ds.debris.reset()
+    })
+    btn('전신 복구', () => {
+      p.hook.reset()
+      p.climb.detach()
+      s.release()
+      combat.reset()
+    })
+    btn('파괴 상태', () => {
+      console.table(
+        [...combat.damage.zones.values()].map((z) => ({
+          id: z.id,
+          stage: z.stage,
+          hp: z.durability,
+          max: z.max,
+          layer: z.layer,
+          defense: z.defense,
+          modifier: z.modifiers[combat.w.id] ?? 1,
+          open: ds.status(z.id),
+          plate: z.plate?.visible,
+        })),
+      )
+      console.table(
+        p.climb.anchors.map((a) => ({ id: a.id, active: a.active, hook: a.connectable, owner: a.owner })),
+      )
+      console.log(
+        ds.snapshot(),
+        ai.selector.library
+          .map((a) => a.id)
+          .filter((id) => !ai.body.allowed(id, 1) || !ai.body.allowed(id, -1)),
+        [...ds.debris.pool.values()].filter((f) => f.active).length,
+      )
+      console.table(ds.log)
+    })
     btn('에너지 ∞', () => (this.infiniteEnergy = !this.infiniteEnergy))
     btn('로프 파손', () => p.hook.release(false, true))
     btn('지점 중단', () => {
@@ -191,6 +253,7 @@ export class DebugManager {
     this.index = (idx + c.anchors.length) % c.anchors.length
     this.anchor.selectedIndex = this.index
     const a = c.anchors[this.index]
+    if (!a.active) return
     this.p.position.copy(a.world).addScaledVector(a.normal, 0.53)
     this.p.velocity.setScalar(0)
     c.attach(a, this.p.position)
@@ -203,8 +266,9 @@ export class DebugManager {
     this.ai.automatic = true
     this.ai.strength = this.ai.speed = this.ai.warningScale = 1
     this.shapes.visible = false
+    this.combat.destruction.debris.enabled = true
     this.history = 0
-    for (const a of this.disabled) a.connectable = true
+    for (const a of this.disabled) a.connectable = a.active && a.canJump
     this.disabled.clear()
     this.p.hook.aim.range = 40
     this.p.hook.rope.forceScale = 1
@@ -277,7 +341,11 @@ export class DebugManager {
     }
     ;(this.group.children[0] as T.LineSegments).geometry.setDrawRange(0, i)
     this.colors.needsUpdate = this.buffer.needsUpdate = true
-    for (const obj of this.group.children) if (obj instanceof T.BoxHelper) obj.update()
+    for (const obj of this.group.children)
+      if (obj instanceof T.BoxHelper) {
+        obj.visible = obj.userData.target.visible && obj.userData.target.layers.mask !== 0
+        if (obj.visible) obj.update()
+      }
     const ai = this.ai,
       x = ai.action,
       hb = ai.hitboxes

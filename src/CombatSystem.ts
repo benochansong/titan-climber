@@ -1,3 +1,4 @@
+import { DestructionSystem } from './DestructionSystem'
 import { Vector3, MathUtils } from 'three'
 import {
   bomb,
@@ -18,11 +19,13 @@ const up = new Vector3(0, 1, 0),
   dir = new Vector3(),
   zero = new Vector3()
 type Move = { strike: Strike; w: Weapon; elapsed: number; hit: boolean; fired: boolean; dir: Vector3 }
-type Charge = { hit: Impact; clock: number; strike: Strike }
+type Charge = { hit: Impact; clock: number; strike: Strike; offset?: Vector3 }
 export class CombatSystem {
   readonly damage: PartDamage
+  readonly destruction: DestructionSystem
   readonly shots = Array.from({ length: 16 }, () => ({
     remaining: 0,
+    firedFrom: new Vector3(),
     pos: new Vector3(),
     direction: new Vector3(),
     strike: undefined as Strike | undefined,
@@ -76,6 +79,7 @@ export class CombatSystem {
   private strikeSerial = -1
   constructor(readonly ai: TitanAIController) {
     this.damage = new PartDamage(ai.titan, ai.player.collision)
+    this.destruction = new DestructionSystem(ai, this.damage)
     this.p.survival.events.subscribe((e) => this.survival(e))
   }
   get p() {
@@ -186,7 +190,7 @@ export class CombatSystem {
       shot.remaining = 0
       shot.strike = undefined
     }
-    this.damage.reset()
+    this.destruction.reset()
   }
   equip(index: number) {
     if (index < 0 || index >= weapons.length || this.weapon === index) return
@@ -361,6 +365,7 @@ export class CombatSystem {
     const p = this.p,
       s = p.survival,
       c = p.climb
+    this.destruction.step(dt)
     this.precision = i.aim
     this.dangerCheck()
     if (!this.air) this.diveUsed = false
@@ -484,6 +489,7 @@ export class CombatSystem {
       p = this.p
     h.point.copy(h.local).applyMatrix4(h.part.matrixWorld)
     if (
+      (h.panel && this.damage.get(h.panel).detached) ||
       i.jump ||
       i.fire ||
       i.use ||
@@ -513,7 +519,9 @@ export class CombatSystem {
       penetration: bomb.breakScale,
       scale: this.rules.damage,
     }
-    this.bombs.push({ hit: h, clock: bomb.delay, strike })
+    const plate = h.panel && this.damage.get(h.panel).plate
+    const offset = plate ? plate.worldToLocal(h.point.clone()) : undefined
+    this.bombs.push({ hit: h, clock: bomb.delay, strike, offset })
     this.stock--
     this.contact = undefined
     this.emit('ON_BOMB_ATTACHED', undefined, strike)
@@ -625,7 +633,12 @@ export class CombatSystem {
       shot.remaining -= distance
       shot.pos.addScaledVector(shot.direction, distance)
       if (h !== undefined) shot.remaining = 0
-      if (h && this.hit(shot.strike, h, shot.direction, zero, dt)) continue
+      if (h) {
+        const core = this.damage.zone(h)
+        if ((core.id === 'Final' || core.id === 'Primary') && shot.firedFrom.distanceTo(h.point) > 14) {
+          this.tell('핵에서 14 m 이내로 접근하세요')
+        } else if (this.hit(shot.strike, h, shot.direction, zero, dt)) continue
+      }
       if (!shot.remaining) this.emit('ON_ATTACK_MISS', undefined, shot.strike)
     }
   }
@@ -633,14 +646,21 @@ export class CombatSystem {
     for (let j = this.bombs.length - 1; j >= 0; j--) {
       const b = this.bombs[j],
         h = b.hit
-      h.normal.copy(h.localNormal).transformDirection(h.part.matrixWorld)
-      h.point.copy(h.local).applyMatrix4(h.part.matrixWorld)
+      const loose = h.panel && this.damage.get(h.panel).detached
+      const piece = h.panel ? this.destruction.debris.pool.get(h.panel) : undefined
+      if (loose && piece?.active && b.offset) {
+        h.point.copy(b.offset).applyMatrix4(piece.mesh.matrixWorld)
+        h.normal.copy(h.localNormal).transformDirection(piece.mesh.matrixWorld)
+      } else if (!loose) {
+        h.normal.copy(h.localNormal).transformDirection(h.part.matrixWorld)
+        h.point.copy(h.local).applyMatrix4(h.part.matrixWorld)
+      }
       b.clock -= dt
       if (b.clock > 0) continue
       this.bombs.splice(j, 1)
       const center = h.point.clone().addScaledVector(h.normal, 0.09)
       this.emit('ON_BOMB_EXPLODED', undefined, b.strike)
-      this.hit(b.strike, h, h.normal.clone().negate(), zero, dt)
+      if (!loose) this.hit(b.strike, h, h.normal.clone().negate(), zero, dt)
       for (const other of this.damage.nearby(center, bomb.radius)) {
         this.hit(
           b.strike,
@@ -678,6 +698,7 @@ export class CombatSystem {
           a.fired = true
           const shot = this.shots.find((b) => b.remaining === 0)
           if (shot) {
+            shot.firedFrom.copy(this.origin)
             shot.pos.copy(this.origin)
             shot.direction.copy(a.dir)
             shot.speed = a.w.speed

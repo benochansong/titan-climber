@@ -1,3 +1,4 @@
+import { destructionBrowser } from './destructionBrowser.mjs'
 import { combatBrowser } from './combatBrowser.mjs'
 import { chromium } from 'playwright-core'
 import { createServer, preview } from 'vite'
@@ -112,6 +113,7 @@ try {
   await train(0)
   await page.evaluate(() => game.renderer.setAnimationLoop(null))
   await combatBrowser(page, shot)
+  await destructionBrowser(page, shot)
   await page.evaluate(() => {
     const g = game,
       p = g.player

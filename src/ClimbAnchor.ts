@@ -26,11 +26,13 @@ export class ClimbAnchor {
   readonly acceleration = new Vector3()
   readonly previous = new Vector3()
   readonly holds: Vector3[]
+  damage = 0
+  owner = ''
   active = true
   connectable = true
   emergency = true
   get maxTension() {
-    return grapple.maxForce * (0.67 + 0.33 * this.profile.stability)
+    return (1 - this.damage * 0.1) * grapple.maxForce * (0.67 + 0.33 * this.profile.stability)
   }
   canJump = true
   maxDistance: number = config.climb.stepLimit
@@ -41,10 +43,10 @@ export class ClimbAnchor {
     return this.profile.stability < 0.72
   }
   get destructible() {
-    return this.surface === 'broken'
+    return !!this.owner || this.surface === 'broken'
   }
   get profile() {
-    return surfaces[this.surface]
+    return this.damage >= 2 ? surfaces.broken : surfaces[this.surface]
   }
   get difficulty() {
     return 'ABCD'.indexOf(this.route) + 1

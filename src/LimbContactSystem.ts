@@ -4,6 +4,7 @@ import type { State } from './PlayerStateMachine'
 
 const down = new Vector3(0, -1, 0)
 class Contact {
+  anchor?: ClimbAnchor
   part?: Object3D
   local = new Vector3()
   point = new Vector3()
@@ -31,6 +32,7 @@ export class LimbContactSystem {
     this.support = 4
     for (const c of this.contacts) {
       c.planted = false
+      c.anchor = undefined
       c.part = undefined
       c.index = -1
     }
@@ -57,7 +59,8 @@ export class LimbContactSystem {
       c.point.lerpVectors(this.dir, c.goal, from + (to - from) * f)
       c.goal.lerpVectors(this.dir, c.goal, to)
       c.point.addScaledVector(a.normal, 0.074 + 0.135 * Math.sin(f * Math.PI))
-      const owner = from + (to - from) * f < 0.5 ? a.part : next.part
+      c.anchor = from + (to - from) * f < 0.5 ? a : next
+      const owner = c.anchor.part
       c.part = owner
       c.local.copy(c.point)
       c.local.applyMatrix4(this.inverseMatrix.copy(owner.matrixWorld).invert())

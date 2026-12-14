@@ -40,7 +40,7 @@ export class Soundscape {
   pause() {
     this.ctx?.suspend().catch(() => {})
   }
-  private sound(freq: number, duration: number, volume: number, noise = false, delay = 0) {
+  private sound(freq: number, duration: number, volume: number, noise = false, delay = 0, pan = 0) {
     const ctx = this.ctx
     if (!ctx || !this.enabled || !this.master) return
     const time = ctx.currentTime + delay,
@@ -56,7 +56,12 @@ export class Soundscape {
     amp.gain.setValueAtTime(0, time)
     amp.gain.linearRampToValueAtTime(volume, time + duration * (noise ? 0.35 : 0.07))
     amp.gain.exponentialRampToValueAtTime(0.0001, time + duration)
-    src.connect(filter).connect(amp).connect(this.master)
+    src.connect(filter).connect(amp)
+    const stereo = pan ? ctx.createStereoPanner() : undefined
+    if (stereo) {
+      stereo.pan.value = pan
+      amp.connect(stereo).connect(this.master)
+    } else amp.connect(this.master)
     this.voices.add(src)
     src.start(time)
     src.stop(time + duration)
@@ -64,7 +69,48 @@ export class Soundscape {
       this.voices.delete(src)
       src.disconnect()
       filter.disconnect()
+      stereo?.disconnect()
       amp.disconnect()
+    }
+  }
+  fracture(type: string, point: import('three').Vector3, ear: import('three').Vector3) {
+    const range = point.distanceTo(ear)
+    const vol = 1 / (1 + 0.054 * range),
+      pan = (point.x - ear.x) / Math.max(2, range)
+    const play = (hz: number, d: number, g: number, n = false, delay = 0) =>
+      this.sound(hz, d, g * vol, n, delay, pan)
+    switch (type) {
+      case 'ON_PART_CRACKED':
+        play(1480, 0.18, 0.75, true)
+        break
+      case 'ON_PART_CRITICAL':
+        play(321, 0.4, 0.65, true)
+        play(214, 0.45, 0.32)
+        break
+      case 'ON_JOINT_DISABLED':
+        play(94, 0.76, 1)
+        play(685, 0.34, 0.67, true)
+        break
+      case 'ON_ARMOR_DETACHED':
+        play(62, 0.95, 1)
+        play(457, 0.82, 1.1, true)
+        break
+      case 'ON_CORE_DESTROYED':
+        play(115, 0.94, 1.12)
+        play(832, 1.2, 1, true)
+        play(64, 1.23, 1.1, false, 0.16)
+        break
+      case 'ON_WEAKPOINT_EXPOSED':
+        play(1100, 0.61, 0.44)
+        break
+      case 'ON_DESTRUCTION_CHAIN':
+        play(620, 0.43, 0.42)
+        play(950, 0.53, 0.48, false, 0.12)
+        break
+      case 'LAND':
+        play(51, 0.73, 0.98)
+        play(335, 0.48, 0.95, true)
+        break
     }
   }
   combat(e: import('./CombatConfig').CombatEvent, index: number) {

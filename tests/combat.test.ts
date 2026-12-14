@@ -83,10 +83,21 @@ test('shared hit validation, armor and visible core, valid damage only once', ()
   const h = c.damage.cast(new Vector3(0, 21.3, 14), dir, 40)!
   assert.equal(h.part, t.chest)
   assert.equal(c.damage.surface(h, false), 'ARMORED_CORE')
-  assert.equal(c.damage.surface(h, true), 'EXPOSED_CORE')
+  assert.equal(c.damage.surface(h, true), 'ARMORED_CORE')
   assert.equal(c.damage.resolve(hits[0], h, dir, new Vector3(), 1 / 120, false), undefined)
   const armor = c.damage.resolve({ ...hits[0], serial: 88 }, h, dir, new Vector3(), 1 / 120, false)!
-  const weak = c.damage.resolve({ ...hits[0], serial: 89 }, h, dir, new Vector3(), 1 / 120, true)!
+  c.damage.get('Chest').detach()
+  c.damage.get('Chest Lower').detach()
+  const inner = c.damage.cast(new Vector3(0, 21.3, 14), dir, 40)!
+  assert.equal(c.damage.surface(inner, true), 'EXPOSED_CORE')
+  const weak = c.damage.resolve(
+    { ...hits[0], technique: 'AERIAL_SHOT', serial: 89 },
+    inner,
+    dir,
+    new Vector3(),
+    1 / 120,
+    true,
+  )!
   assert.ok(weak.damage >= armor.damage * 3)
 })
 test('hammer charge caps and interruption is free', () => {
