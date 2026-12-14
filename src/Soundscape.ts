@@ -67,6 +67,48 @@ export class Soundscape {
       amp.disconnect()
     }
   }
+  combat(e: import('./CombatConfig').CombatEvent, index: number) {
+    const pitch = [720, 122, 510, 970, 310][index]
+    switch (e) {
+      case 'ON_EQUIP':
+        this.sound(740, 0.19, 0.24)
+        break
+      case 'ON_CHARGING':
+        this.sound(pitch * 0.71, 0.73, 0.24)
+        break
+      case 'ON_WEAPON_ATTACK':
+        this.sound(pitch, index === 1 ? 0.41 : 0.19, 0.35, index < 2)
+        this.sound(pitch * 0.65, 0.16, 0.25)
+        break
+      case 'ON_ATTACK_HIT':
+        this.sound(pitch * 0.39, 0.29, 0.53)
+        this.sound(770, 0.21, 0.56, true)
+        break
+      case 'ON_CRITICAL_HIT':
+        this.sound(1740, 0.36, 0.52)
+        break
+      case 'ON_WEAKPOINT_HIT':
+        this.sound(1120, 0.27, 0.34)
+        break
+      case 'ON_MOMENTUM_STRIKE':
+        this.sound(68, 0.53, 0.64)
+        break
+      case 'ON_BOMB_ATTACHED':
+        this.sound(550, 0.22, 0.3)
+        break
+      case 'ON_BOMB_EXPLODED':
+        this.sound(64, 1.16, 0.9)
+        this.sound(381, 0.92, 1.3, true)
+        break
+      case 'ON_COUNTER_READY':
+        this.sound(1030, 0.24, 0.3)
+        break
+      case 'ON_OVERDRIVE_START':
+        this.sound(128, 0.87, 0.75)
+        this.sound(820, 0.59, 0.39, false, 0.17)
+        break
+    }
+  }
   step(distance: number) {
     this.sound(67, 0.55, 0.7 / (1 + distance * 0.055))
     this.sound(240, 0.38, 0.72 / (1 + distance * 0.055), true)

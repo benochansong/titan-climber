@@ -154,7 +154,7 @@ export class GrappleSystem {
     }
     if (this.travelled >= this.aim.range - 0.001) this.miss()
   }
-  private latch(a: ClimbAnchor) {
+  latch(a: ClimbAnchor) {
     const p = this.p,
       s = p.survival
     if (p.climb.active) {

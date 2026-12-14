@@ -675,3 +675,129 @@ dialog label {
 #tools select {
   max-width: 100%;
 }
+#gear,
+#impact,
+#mastery,
+#actionInfo {
+  position: absolute;
+  text-align: right;
+  right: 3.4%;
+  white-space: pre;
+}
+#gear {
+  bottom: 17%;
+  min-width: 185px;
+  padding: 9px 12px;
+  background: linear-gradient(90deg, transparent, #04111bd6 46%);
+  border-right: 2px solid #fff4cc;
+  letter-spacing: 0.04em;
+}
+#equipment {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  font-size: 17px;
+}
+#loadout,
+#powerText {
+  font-size: 12px;
+  margin: 4px 0;
+}
+#power {
+  --color: #fccc75;
+  height: 4px;
+}
+#powerText,
+#mastery {
+  color: var(--gold);
+}
+#gear.full #power {
+  --color: #fa8245;
+}
+#impact {
+  top: 43%;
+  font-size: 18px;
+  color: #ffdf98;
+  line-height: 1.55;
+}
+#mastery {
+  top: 39%;
+  font-size: 17px;
+}
+#actionInfo {
+  top: 56%;
+  color: #94fff1;
+  font-size: 17px;
+}
+#arsenal {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 25px;
+  background: #09151df7;
+  border-block: 2px solid var(--gold);
+  width: min(520px, 87vw);
+  box-shadow: 0 18px 120px #000a;
+  z-index: 10;
+}
+#arsenal strong {
+  font-size: 21px;
+}
+#arsenal small {
+  float: right;
+  color: var(--gold);
+}
+#arsenal button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: flex-start;
+  width: 100%;
+  background: #192932;
+  color: #fff7dc;
+  height: clamp(40px, 9vh, 66px);
+  font-size: 16px;
+  margin: 7px 0;
+  padding: 0 13px;
+  letter-spacing: 0.04em;
+}
+#arsenal button span {
+  margin-left: auto;
+  font-size: 12px;
+}
+#arsenal button:hover,
+#arsenal button:focus-visible {
+  background: #274854;
+  color: #98fcf3;
+}
+#arsenal kbd {
+  width: 24px;
+}
+body.selecting {
+  cursor: default;
+}
+#lesson {
+  top: 26%;
+}
+#lesson:empty {
+  display: none;
+}
+dialog[open] {
+  max-height: 92vh;
+  overflow: auto;
+}
+@media (max-height: 660px) {
+  #gear {
+    bottom: 18%;
+    padding: 2px 8px;
+  }
+  #lesson {
+    top: 32%;
+  }
+  #impact {
+    font-size: 14px;
+  }
+}

@@ -30,6 +30,7 @@ export class DebugManager {
     private view: CameraController,
     private input: Controls,
     private ai: TitanAIController,
+    private combat: import('./CombatSystem').CombatSystem,
   ) {
     scene.add(this.group)
     this.group.visible = false
@@ -119,6 +120,36 @@ export class DebugManager {
           ? s.wave.trigger(i)
           : force((['BODY_SHAKE', 'TITAN_SPIN', 'ARM_WHIP', 'STONE_STOMP'] as const)[i]),
       )
+    const tools = document.createElement('select')
+    for (const name of ['BLADE', 'HAMMER', 'RIFLE', 'PISTOL', 'SPEAR']) tools.add(new Option(name))
+    tools.onchange = () => combat.equip(tools.selectedIndex)
+    panel.append(tools)
+    btn('폭탄 보급', () => (combat.stock = 3))
+    btn('특수 충전', () => {
+      if (!combat.drive) combat.gauge = 100
+    })
+    btn('공중 돌진', () => {
+      p.hook.reset()
+      p.climb.detach()
+      s.release()
+      p.position.set(1.5, 21, 14)
+      p.velocity.set(0, 0, -14)
+      p.hook.released = true
+      p.fsm.enter('FALLING')
+      combat.equip(4)
+      view.reset(p)
+      view.focus(p, 21)
+    })
+    btn('타격 기록', () =>
+      console.table(
+        [...combat.damage.zones.values()].map((z) => ({
+          id: z.id,
+          defense: z.defense,
+          damage: z.damage,
+          durability: z.durability,
+        })),
+      ),
+    )
     btn('에너지 ∞', () => (this.infiniteEnergy = !this.infiniteEnergy))
     btn('로프 파손', () => p.hook.release(false, true))
     btn('지점 중단', () => {
@@ -181,7 +212,6 @@ export class DebugManager {
   }
   key(code: string) {
     if (this.visible) {
-      if (code === 'KeyG') this.infinite = !this.infinite
       if (code === 'KeyT') this.speed = this.speed ? 0 : 1
       if (code === 'KeyY') this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1
       if (code === 'BracketRight' || code === 'BracketLeft')
@@ -211,6 +241,14 @@ export class DebugManager {
       point(a, color)
       point(b, color)
     }
+    const combat = this.combat,
+      last = combat.last
+    if (combat.action)
+      line(
+        combat.origin,
+        this.temp.copy(combat.origin).addScaledVector(combat.action.dir, combat.w.range),
+        0xffaa66,
+      )
     const h = p.hook
     line(h.aim.origin, this.temp.copy(h.aim.origin).addScaledVector(h.aim.direction, h.aim.range), 0xff55ff)
     line(p.position, this.temp.copy(p.position).addScaledVector(p.velocity, 0.28), 0x33ffff)
@@ -257,6 +295,33 @@ export class DebugManager {
         }
       })
     el('debug').textContent = [
+      combat.w.name +
+        ' ' +
+        combat.w.base +
+        ' · ' +
+        combat.state +
+        ' ' +
+        (combat.action?.elapsed.toFixed(2) ?? '') +
+        ' / ' +
+        combat.w.active,
+      combat.target +
+        ' · combo ' +
+        combat.chain +
+        ' CD ' +
+        combat.cooldown[combat.weapon].toFixed(2) +
+        ' · counter ' +
+        combat.counter.toFixed(1),
+      'OD ' + combat.gauge.toFixed(1) + ' E ' + combat.spent.toFixed(1) + ' G ' + combat.gripSpent.toFixed(1),
+      last &&
+        last.partId +
+          ' ' +
+          last.surface +
+          ' dmg ' +
+          last.damage +
+          ' · ' +
+          last.relative.toFixed(1) +
+          'm/s ×' +
+          last.momentum.toFixed(2),
       s.difficulty + ' · ' + ai.state + ' · AUTO ' + ai.automatic,
       (ai.sense.current?.zone ?? 'SEARCH') +
         ' ' +

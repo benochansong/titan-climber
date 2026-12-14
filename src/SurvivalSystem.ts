@@ -22,6 +22,8 @@ export class SurvivalSystem {
   readonly score = new SurvivalScore()
   readonly resistance = new ResistanceSystem()
   difficulty: Difficulty = 'NORMAL'
+  overdrive = false
+  combatSpeed = 1
   balance: number = s.balance
   fatigue = 0
   gearDelay = 0
@@ -63,7 +65,10 @@ export class SurvivalSystem {
   }
   get speed() {
     return (
-      (this.resistance.held ? 0.36 : 1) * (this.grip.low ? 0.7 : 1) * (this.risk === 'UNSTABLE' ? 0.78 : 1)
+      this.combatSpeed *
+      (this.resistance.held ? 0.36 : 1) *
+      (this.grip.low ? 0.7 : 1) *
+      (this.risk === 'UNSTABLE' ? 0.78 : 1)
     )
   }
   get fatigueRatio() {
@@ -79,10 +84,10 @@ export class SurvivalSystem {
     this.fatigue = MathUtils.clamp(this.fatigue + n, 0, s.fatigue)
   }
   private stabilize(n: number) {
-    this.balance = MathUtils.clamp(this.balance + n, 0, s.balance)
+    this.balance = MathUtils.clamp(this.balance + (this.overdrive && n < 0 ? n * 0.8 : n), 0, s.balance)
   }
   adjustGrip(n: number) {
-    const delta = this.grip.change(n)
+    const delta = this.grip.change(this.overdrive && n < 0 ? n * 0.75 : n)
     if (delta < 0) this.score.spent -= delta
     else this.score.restored += delta
     if (!this.grip.value && !this.wasEmpty) this.events.emit('ON_GRIP_FAILURE')

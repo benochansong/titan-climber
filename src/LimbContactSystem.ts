@@ -21,6 +21,7 @@ export class LimbContactSystem {
   private target = new Vector3()
   private q = new Quaternion()
   private inverse = new Quaternion()
+  busyHands = 0
   support = 4
   onLand?: (p: Vector3, hand: boolean) => void
   get count() {
@@ -61,7 +62,11 @@ export class LimbContactSystem {
       c.local.copy(c.point)
       c.local.applyMatrix4(this.inverseMatrix.copy(owner.matrixWorld).invert())
       const planted =
-        i < this.support && !moving && !(state === 'RESTING' && hand) && !(a.kind === 'OVERHANG' && i === 3)
+        (i >= 2 || this.busyHands === 0 || (i === 0 && this.busyHands === 1)) &&
+        i < this.support &&
+        !moving &&
+        !(state === 'RESTING' && hand) &&
+        !(a.kind === 'OVERHANG' && i === 3)
       if (!c.planted && planted) this.onLand?.(c.point, hand)
       c.planted = planted
       c.fraction = f

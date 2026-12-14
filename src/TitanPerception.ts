@@ -177,6 +177,7 @@ export class BehaviorSelector {
     t: TitanController,
     pressure: number,
     follow?: AttackId,
+    attention = 0,
   ) {
     const r = sense.current!,
       rules = behavior[level]
@@ -191,6 +192,15 @@ export class BehaviorSelector {
         continue
       const c = this.evaluate(a, r, t)
       if (!c) continue
+      if (
+        attention > 0 &&
+        (a.id === 'SWEEPING_HAND' ||
+          a.id === 'ARM_WHIP' ||
+          a.id === 'HEAD_THRASH' ||
+          a.id === 'RAMPAGE_CHARGE' ||
+          a.id === 'LEG_SHAKE')
+      )
+        c.score += attention * 3
       const learned = sense.bias(a, r) * rules.learn
       const repeat = this.recent.indexOf(a.id)
       c.score += learned + (repeat < 0 ? 0 : -36 / repeat) + (follow === a.id ? 46 : 0)

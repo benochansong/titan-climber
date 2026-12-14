@@ -56,6 +56,8 @@ export function pose(ai: TitanAIController) {
   const { torso, pelvis, head, neck, root } = t
   root.position.copy(ai.position)
   root.rotation.y = ai.yaw
+  torso.rotation.z += ai.recoil
+  head.rotation.y -= ai.recoil * 1.8
   const gaze = ai.sense.current?.local
   if (gaze && ai.sense.current?.visible)
     head.rotation.y += MathUtils.clamp(Math.atan2(gaze.x, gaze.z), -0.46, 0.46) * (1 - blend)

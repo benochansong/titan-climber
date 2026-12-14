@@ -181,7 +181,7 @@ export class PlayerController {
       const stunned =
         this.state === 'LANDING' &&
         fsm.duration < (s.lastImpact > config.health.safeSpeed ? survival.landingStun : 0.16)
-      const speed = stunned || s.bag.remaining ? 0 : input.run ? c.run : c.walk
+      const speed = stunned || s.bag.remaining ? 0 : (input.run ? c.run : c.walk) * s.combatSpeed
       const k = 1 - Math.exp(-dt * (fsm.airborne ? 1.3 : c.response))
       v.x += (dir.x * speed - v.x) * k
       v.z += (dir.z * speed - v.z) * k

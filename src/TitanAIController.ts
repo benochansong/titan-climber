@@ -73,6 +73,23 @@ export class TitanAIController {
   sense = new Perception()
   selector: BehaviorSelector
   private serial = 0
+  recoil = 0
+  attention = 0
+  focus = ''
+  private staggerCD = 0
+  private shock = 0
+  react(hit: import('./PartDamage').Hit) {
+    this.recoil = Math.min(0.1, hit.impulse * 0.0006) * (hit.point.x < this.position.x ? -1 : 1)
+    this.attention = this.focus === hit.partId ? Math.min(6, this.attention + 1) : 1
+    this.focus = hit.partId
+    if (hit.exposed || hit.technique === 'THUNDER_DIVE') this.attention += 2
+    if (hit.impulse >= 48) this.shock += hit.impulse
+    if (this.shock >= 220 && this.time > this.staggerCD && !this.action && this.state === 'TRACKING') {
+      this.stagger(1.35)
+      this.shock = 0
+      this.staggerCD = this.time + 10
+    }
+  }
   private seen = false
   private poll = 0
   private chain: AttackId[] = []
@@ -129,6 +146,8 @@ export class TitanAIController {
     this.time = this.poll = this.until = this.alertUntil = 0
     this.pressure = this.fatigue = this.heavyCount = this.recentImpact = 0
     this.transitions = 0
+    this.recoil = this.attention = this.shock = this.staggerCD = 0
+    this.focus = ''
     this.position.setScalar(0)
     this.yaw = this.stride = this.pace = 0
     this.next = 2.65
@@ -215,6 +234,7 @@ export class TitanAIController {
       this.titan,
       this.pressure,
       this.chain[0],
+      this.attention,
     )
     if (c) this.start(c, r)
   }
@@ -302,6 +322,9 @@ export class TitanAIController {
     if (this.state === 'DORMANT' || this.state === 'DEFEATED' || dt <= 0) return
     dt *= this.speed
     this.time += dt
+    this.recoil *= Math.exp(-dt * 7)
+    this.shock = Math.max(0, this.shock - dt * 9)
+    this.attention = Math.max(0, this.attention - dt * 0.28)
     this.pressure = Math.max(0, this.pressure - 3.6 * dt)
     this.fatigue = Math.max(
       0,

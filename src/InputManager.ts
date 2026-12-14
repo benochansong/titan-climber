@@ -1,4 +1,10 @@
 export class Controls {
+  attack = false
+  attacking = false
+  released = false
+  equip = -1
+  bomb = false
+  special = false
   fire = false
   boost = false
   aim = false
@@ -15,6 +21,8 @@ export class Controls {
   dx = 0
   dy = 0
   consume() {
+    this.attack = this.released = this.bomb = this.special = false
+    this.equip = -1
     this.fire = this.boost = this.retry = false
     this.wheel = 0
     this.item = -1
@@ -42,11 +50,13 @@ export class InputManager extends Controls {
     }
     window.addEventListener('keydown', (e) => {
       if (!active()) return
-      if (e.ctrlKey || e.code === 'F3') e.preventDefault()
+      if (e.ctrlKey || e.code === 'F3' || e.code === 'Tab') e.preventDefault()
       if (e.repeat) return
       if (/^Digit[1-4]$/.test(e.code)) this.item = Number(e.code.at(-1)) - 1
       if (e.code === 'KeyF') this.fire = true
-      if (e.code === 'KeyQ') this.retry = true
+      if (e.code === 'KeyQ') this.retry = this.special = true
+      if (e.code === 'KeyG' && !free()) this.bomb = true
+      if (/^Key[ZXCVB]$/.test(e.code)) this.equip = 'ZXCVB'.indexOf(e.code[3])
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.boost = true
       if (e.code === 'KeyR') this.use = true
       if (e.code === 'Escape') {
@@ -68,9 +78,15 @@ export class InputManager extends Controls {
     })
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     document.addEventListener('mousedown', (e) => {
-      if (active() && e.button === 2) this.aim = true
+      if (!active() || e.target !== canvas) return
+      if (e.button === 0) this.attacking = this.attack = true
+      if (e.button === 2) this.aim = true
     })
     document.addEventListener('mouseup', (e) => {
+      if (e.button === 0 && this.attacking) {
+        this.attacking = false
+        this.released = true
+      }
       if (e.button === 2) this.aim = false
     })
     canvas.addEventListener(
@@ -106,7 +122,7 @@ export class InputManager extends Controls {
   reset() {
     this.held.clear()
     this.x = this.y = 0
-    this.run = this.hold = this.aim = false
+    this.run = this.hold = this.aim = this.attacking = false
     this.consume()
   }
 }

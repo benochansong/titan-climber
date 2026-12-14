@@ -1,3 +1,7 @@
+import { CombatSystem } from './CombatSystem'
+import { CombatEffects } from './CombatEffects'
+import { CombatHUD } from './CombatHUD'
+import { CombatTraining } from './CombatTraining'
 import { TitanEffects } from './TitanEffects'
 import { TitanAIController } from './TitanAIController'
 import { TitanEnvironment } from './TitanEnvironment'
@@ -30,6 +34,10 @@ export class GameEngine {
     this.titan.wave,
   )
   ai = new TitanAIController(this.titan, this.player, this.terrain)
+  combat = new CombatSystem(this.ai)
+  combatFX = new CombatEffects(this.combat, this.world)
+  practice = new CombatTraining(this.combat)
+  combatHUD = new CombatHUD(this.combat, () => this.armory(false))
   view = new CameraController()
   hud = new HUDManager()
   rope = new RopeRenderer(this.world.scene, this.player)
@@ -42,8 +50,28 @@ export class GameEngine {
   input: InputManager = new InputManager(
     this.canvas,
     () => this.mode === 'play',
-    () => this.change('pause'),
+    () => (this.combat.menu ? this.armory(false) : this.change('pause')),
     (k) => {
+      if (k === 'Tab') {
+        this.armory(!this.combat.menu)
+        return
+      }
+      if (this.combat.menu) {
+        if (this.input.equip >= 0) {
+          this.combat.equip(this.input.equip)
+          this.armory(false)
+        }
+        return
+      }
+      if (
+        this.practice.lesson &&
+        ((k === 'KeyT' && !this.debug?.visible) || (k === 'Enter' && this.practice.passed))
+      ) {
+        if (k === 'Enter')
+          (el('training') as HTMLSelectElement).selectedIndex = 9 + (this.practice.lesson % 10)
+        this.change('play', true)
+        return
+      }
       if (this.drills.active && (k === 'KeyQ' || (k === 'Enter' && this.drills.passed))) {
         if (k === 'Enter') (el('training') as HTMLSelectElement).selectedIndex = (this.drills.lesson % 8) + 1
         this.change('play', true)
@@ -51,15 +79,28 @@ export class GameEngine {
       this.debug?.key(k)
       if (k === 'F3' && this.debug && !this.debug.visible) this.input.lock(this.canvas)
     },
-    () => !!this.debug?.visible,
+    () => !!this.debug?.visible || this.combat.menu,
   )
   debug: DebugManager | null = import.meta.env.DEV
-    ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai)
+    ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai, this.combat)
     : null
   private last = 0
   private accumulator = 0
   private step = 1 / config.fixedHz
+  private armory(open: boolean) {
+    if (open) this.combat.cancelCharge()
+    this.combat.menu = open
+    el('arsenal').hidden = !open
+    document.body.classList.toggle('selecting', open)
+    this.input.reset()
+    if (open) document.exitPointerLock?.()
+    else if (!this.debug?.visible) this.input.lock(this.canvas)
+  }
   constructor() {
+    this.combat.subscribe((e, h) => {
+      this.sound.combat(e, this.combat.weapon)
+      if (h && e === 'ON_ATTACK_HIT') this.view.shake = Math.min(0.24, 0.05 + h.damage * 0.0018)
+    })
     this.ai.onEvent = (e, _serial, x) => {
       const pos = x?.struck ? x.center : this.titan.chest.motion.position
       const distance = pos.distanceTo(this.player.position)
@@ -107,10 +148,15 @@ export class GameEngine {
   }
   change(mode: Mode, restart = false) {
     this.debug?.close()
+    this.combat.menu = false
+    el('arsenal').hidden = true
+    if (mode === 'pause') this.combat.cancelCharge()
     this.mode = mode
     this.input.reset()
     this.accumulator = 0
     if (mode === 'title' || mode === 'dead' || restart) {
+      this.combat.reset()
+      this.combatFX.reset()
       this.ai.stop()
       this.effects.update(this.ai)
       this.sound.reset()
@@ -134,13 +180,18 @@ export class GameEngine {
       this.player.reset()
       this.player.model.root.visible = true
       this.view.reset(this.player)
-      this.drills.start((el('training') as HTMLSelectElement).selectedIndex, this.player, this.view)
+      const lesson = (el('training') as HTMLSelectElement).selectedIndex
+      this.drills.start(lesson <= 8 ? lesson : 0, this.player, this.view)
       this.terrain.root.visible = !this.drills.active
       if (this.drills.active) for (const o of this.terrain.objects) o.mesh.layers.disable(0)
       else this.ai.reset()
+      this.practice.start(Math.max(0, lesson - 8), this.view)
+      this.combatHUD.update()
       this.rope.update(0)
     }
     this.view.reduced = (el('reduce') as HTMLInputElement).checked
+    this.combatFX.reduced = this.view.reduced
+    this.ai.automatic = !this.practice.lesson
     this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
     this.view.dynamic = Number((el('dynamic') as HTMLInputElement).value)
     this.sound.enabled = (el('audio') as HTMLInputElement).checked
@@ -161,7 +212,15 @@ export class GameEngine {
     this.sound.step(distance)
   }
   advance(dt: number) {
-    if (this.mode !== 'play') return
+    if (this.mode !== 'play' || this.combat.menu) return
+    if (this.practice.ready) {
+      if (!this.input.jump) {
+        this.input.consume()
+        return
+      }
+      this.practice.ready = false
+      this.input.jump = false
+    }
     this.accumulator += dt
     while (this.accumulator + 1e-9 >= this.step) {
       this.accumulator -= this.step
@@ -180,7 +239,13 @@ export class GameEngine {
       if (this.debug?.infiniteEnergy) this.player.survival.energy = config.player.energy
       if (this.debug?.infinite) this.player.grip.value = 100
       this.drills.step(this.player, this.input.jump)
+      this.practice.step(this.step)
+      this.combat.before(this.step, this.input)
       this.player.update(this.step, this.input, this.view.yaw)
+      this.combat.after(this.step)
+      this.combatFX.update(this.step)
+      if (this.combat.action?.strike.technique === 'THUNDER_DIVE') this.view.threat = 10
+      if (this.combat.recoil) this.view.shake = Math.max(0.035, this.view.shake)
       this.view.update(this.step, this.player, this.input)
       this.input.consume()
       this.world.update(this.step)
@@ -202,12 +267,15 @@ export class GameEngine {
       this.view.intro()
     } else if (this.mode === 'play') {
       const delta = dt * (this.player.hook.slow > 0 ? grapple.slow : 1)
-      this.advance(delta)
+      const stop = this.view.reduced ? 0 : Math.min(this.combat.freeze, delta)
+      this.combat.freeze = Math.max(0, this.combat.freeze - delta)
+      this.advance(delta - stop)
       this.rope.update(delta)
       if (this.mode === 'play') {
         this.hud.update(this.player, this.ai)
         this.hookHUD.update(this.player, this.view)
-        el('lesson').textContent = this.drills.label
+        this.combatHUD.update()
+        el('lesson').textContent = this.practice.label || this.drills.label
         this.sound.tick(dt, this.player)
       }
       this.debug?.update(ms)

@@ -100,7 +100,10 @@ export class PlayerModel {
           : 0
     this.torso.position.y += s.fatigueRatio * 0.032 * Math.sin(t)
     for (const [i, l] of this.limbs.entries()) {
-      const released = (p.survival.oneHand && i !== 0) || (p.state === 'SLIPPING' && i > 1)
+      const released =
+        (i < 2 && p.climb.limbs.busyHands > 0 && (i === 1 || p.climb.limbs.busyHands === 2)) ||
+        (p.survival.oneHand && i !== 0) ||
+        (p.state === 'SLIPPING' && i > 1)
       if (p.climb.active && p.climb.current && !p.climb.resting && !released) {
         if (i < 2 && p.grip.level >= 2)
           p.climb.limbs.contacts[i].point.x += 0.009 * p.grip.level * Math.sin(t * 2.72)

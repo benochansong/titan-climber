@@ -48,11 +48,23 @@
           <option>훈련 06 · 긴급 구조</option>
           <option>훈련 07 · 연속 갈고리</option>
           <option>훈련 08 · 복합 액션</option>
+          <optgroup label="전투 훈련">
+            <option>전투 01 · 기본 베기</option>
+            <option>전투 02 · 등반 공격</option>
+            <option>전투 03 · 정밀 사격</option>
+            <option>전투 04 · 해머 강타</option>
+            <option>전투 05 · 공중 공격</option>
+            <option>전투 06 · 스윙 공격</option>
+            <option>전투 07 · 관성 돌진</option>
+            <option>전투 08 · 반격</option>
+            <option>전투 09 · 코어 폭탄</option>
+            <option>전투 10 · 오버드라이브</option>
+          </optgroup>
         </select>
         <button id="home" hidden>메인 메뉴</button>
         <button id="again" hidden>처음부터 다시 시작</button>
       </section>
-      <footer><span>PHASE 05</span><b></b>PROTOTYPE</footer>
+      <footer><span>PHASE 06</span><b></b>PROTOTYPE</footer>
       <aside>
         <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
       </aside>
@@ -90,8 +102,19 @@
         <b id="attackTitle"></b><span id="response"></span><progress id="countdown" max="1"></progress>
       </div>
       <div id="item"></div>
+      <div id="gear">
+        <div id="equipment"></div>
+        <div id="loadout"></div>
+        <progress id="power" max="1" value="0"></progress>
+        <div id="powerText"></div>
+      </div>
+      <div id="impact"></div>
+      <div id="mastery"></div>
+      <div id="actionInfo"></div>
+      <section id="arsenal" hidden></section>
       <div id="quick">
-        WASD 이동　 F 갈고리　 우클릭 조준　 휠 로프　 SPACE 도약　 SHIFT 가속　 E 붙잡기　 ESC 메뉴
+        WASD 이동　 F 갈고리　 우클릭 조준　 휠 로프　 SPACE 도약　 SHIFT 가속　 E 붙잡기　 좌클릭 공격　 TAB
+        장비　 ESC 메뉴
       </div>
     </div>
     <pre id="debug" hidden></pre>
