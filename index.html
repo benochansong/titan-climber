@@ -7,6 +7,42 @@
     <link rel="icon" href="data:," />
   </head>
   <body data-cover>
+    <section
+      id="boot"
+      role="status"
+      style="
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        background: #08131c;
+        color: #f6d08a;
+        text-align: center;
+        padding: 32vh 8vw 0;
+        font: 600 18px/1.8 system-ui;
+      "
+    >
+      TITAN CLIMBER
+      <p id="bootText">전장 준비 중 · Loading WebGL 2</p>
+      <a style="color: #91e6de" href="">다시 시도 · Retry</a>
+      <noscript>JavaScript를 켜세요 · Enable JavaScript</noscript>
+    </section>
+    <script>
+      const boot = document.getElementById('boot')
+      function loadFailed() {
+        if (!boot.hidden)
+          document.getElementById('bootText').textContent =
+            '게임 파일을 불러올 수 없습니다. 연결을 확인하세요. · Unable to load game files. Check the connection.'
+      }
+      window.addEventListener(
+        'error',
+        (event) => {
+          if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement)
+            loadFailed()
+        },
+        true,
+      )
+      window.addEventListener('vite:preloadError', loadFailed)
+    </script>
     <canvas id="world"></canvas>
     <div id="shade"></div>
     <main id="menu">
@@ -85,7 +121,7 @@
         <button id="home" hidden>메인 메뉴</button>
         <button id="again" hidden>처음부터 다시 시작</button>
       </section>
-      <footer><span>PHASE 14</span><b></b>TITAN CLIMBER</footer>
+      <footer><span>v1.0.0-rc.1</span><b></b>TITAN CLIMBER</footer>
       <aside>
         <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
       </aside>
