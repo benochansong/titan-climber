@@ -53,7 +53,7 @@ export class PlayerModel {
   }
   pose(dt:number,p:PlayerController){
     this.root.position.copy(p.position)
-    const moving=p.climb.target,air=p.fsm.airborne,run=p.state==='RUNNING'
+    const moving=p.climb.target,air=p.fsm.airborne||p.state==='CLIMB_JUMP',run=p.state==='RUNNING'
     const t=this.time+=dt*(run?15:10)
     const walk=run||p.state==='WALKING'
     const blend=1-Math.exp(-dt*17)
@@ -61,10 +61,18 @@ export class PlayerModel {
     this.torso.position.y=walk?.038*Math.abs(Math.sin(t)):p.state==='LANDING'?-.12:.012*Math.cos(t*.36)
     this.torso.rotation.x=run?-.23:p.climb.active?-.09:0
     for(const [i,l] of this.limbs.entries()){
+      const released=p.state==='ONE_HAND_HANG'&&i!==0||p.state==='SLIPPING'&&i>1
+      if(p.climb.active&&p.climb.current&&!p.climb.resting&&!released){
+        p.climb.limbs.solve(this.root,l,i,blend)
+        continue
+      }
+      l.rotation.y*=1-blend
+      l.children[0].rotation.y*=1-blend
+      l.children[0].rotation.z*=1-blend
       const arm=i<2,s=i%2?1:-1,phase=Math.sin(t)*s*(arm?-1:1)
       let swing=walk?phase*(run?.97:.61):air?(arm?-1.27:.48*s):0
       let bend=arm?.21:-.12
-      if(p.climb.active){
+      if(p.climb.active&&!p.climb.resting&&!released){
         swing=(arm?2.55:.72)+(moving?phase*.54:s*.18)
         bend=arm?-.68:-1.24
       }else if(walk) bend=arm?(run?1.1:.45):-.11-Math.max(0,-phase)*.86

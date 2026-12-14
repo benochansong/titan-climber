@@ -27,6 +27,7 @@ const sky = new T.ShaderMaterial({
     col=mix(col,vec3(.022,.067,.095),smoothstep(.41,.94,n)*.93);
     col+=vec3(1.,.64,.28)*(.64*exp(-3.6*r)+.7*exp(-9.*r)+1.3*(1.-smoothstep(.097,.099,r)))*(1.15-.76*n);
     col+=vec3(.4,.29,.19)*smoothstep(.54,.71,n)*exp(-3.*r);
+    col=mix(vec3(.42,.4,.34),col,smoothstep(-.13,.09,dir.y));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
   }`

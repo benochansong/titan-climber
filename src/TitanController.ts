@@ -2,6 +2,7 @@ import * as T from 'three'
 import { bronze, dark, glow, gold, hot, randomSource, Sculpt, type XYZ } from './art'
 import { config } from './GameConfig'
 import { TitanBodyPart as Part } from './TitanBodyPart'
+import { buildRoutes } from './ClimbRouteManager'
 import { ClimbAnchor } from './ClimbAnchor'
 
 const basalt=0x414b51, stone=0x687479, edge=0x88908b, shade=0x303940
@@ -19,6 +20,11 @@ export class TitanController {
   readonly anchors:ClimbAnchor[]=[]
   private random=randomSource(754)
   private time=0
+  private preview=false
+  showcase(value:boolean){
+    this.preview=value
+    for(const part of this.parts)for(const child of part.children)if(child.name==='Climbing surface')child.visible=!value
+  }
   private joint(parent:T.Group,name:string,p:XYZ){
     const part=new Part(parent,name,p,this.random)
     this.parts.push(part)
@@ -125,7 +131,7 @@ export class TitanController {
       this.decorate(part)
     }
     this.root.updateMatrixWorld(true)
-    this.route()
+    this.anchors=buildRoutes(this.parts)
     this.reset()
   }
   private decorate(part:Part){
@@ -155,48 +161,6 @@ export class TitanController {
     }
     a.bake(part)
   }
-  private route(){
-    const ray=new T.Raycaster()
-    const routes:ClimbAnchor[][][]=[]
-    for(const {s,foot,shin,knee,thigh,shoulder} of this.sides){
-      const rows:[Part,number,number,number][]=[
-        [foot,1.16,2.45,.7],[shin,2.62,2.45,.7],[shin,4.57,2.45,.7],
-        [knee,6.91,2.45,.7],[thigh,8.96,2.46,.7],[thigh,11,2.45,.7],
-        [this.pelvis,13.5,2.18,.7],[this.torso,15.36,1.92,.7],[this.torso,17.29,1.68,.7],
-        [this.chest,19.17,1.7,.76],[this.chest,21.1,2.49,.8],[this.chest,22.6,3.96,.74],
-        [shoulder,24.04,5.69,.7],[shoulder,25.32,4.52,.57],
-        [this.head,26.34,1.64,.45],[this.head,27.94,1.03,.49],[this.head,29.33,.99,.48]
-      ]
-      const route:ClimbAnchor[][]=[]
-      for(const [part,y,center,spread] of rows) {
-        const pair=[-1,1].map(side=>{
-          const x=s*(center+side*spread)
-          ray.set(new T.Vector3(x,y,9),new T.Vector3(0,0,-1))
-          const hit=ray.intersectObjects(this.surfaces,false)[0]
-          const z=Math.max(hit?.point.z??2.1,part===foot?3.93:part===shoulder?2.72:2.15)
-          const normal=new T.Vector3(.12*side*s,0,1).normalize()
-          const p=part.worldToLocal(new T.Vector3(x,y,z+.095))
-          const anchor=new ClimbAnchor(part,p,normal)
-          const ledge=new Sculpt()
-          ledge.stone(basalt,[p.x,p.y-.13,p.z-1.21],[1.17,.61,2.59])
-          ledge.box(bronze,[p.x,p.y,p.z],[.64,.17,.22])
-          ledge.box(gold,[p.x,p.y+.04,p.z+.13],[.53,.064,.045],[0,0,0],true)
-          ledge.bake(part)
-          this.anchors.push(anchor)
-          return anchor
-        })
-        pair[0].connect(pair[1])
-        const last=route.at(-1)
-        if(last) pair.forEach((a,i)=>a.connect(last[i]))
-        route.push(pair)
-      }
-      routes.push(route)
-    }
-    for(let i=0;i<routes[0].length;i++) {
-      const l=routes[0][i][0],r=routes[1][i][0]
-      if(l.world.distanceTo(r.world)<2.3) l.connect(r)
-    }
-  }
   reset(){ this.time=0; this.update(0) }
   update(dt:number,onStep?:(p:T.Vector3)=>void){
     const prev=this.time,t=this.time+=dt,rate=Math.PI*2/config.guardian.strideSeconds
@@ -205,7 +169,7 @@ export class TitanController {
     this.root.position.z=11*Math.sin(t*.044)
     this.pelvis.position.set(.31*rock,13.2-.12*rock*rock,0)
     this.pelvis.rotation.y=.048*rock
-    this.torso.rotation.set(.013*breath,.068*Math.sin(t*.47)+tremor*.16,-.02*rock)
+    this.torso.rotation.set(.058*breath,.068*Math.sin(t*.47)+tremor*.16,-.02*rock)
     this.chest.position.y=3.55+.11*breath
     this.chest.rotation.y=.046*Math.sin(t*.63)
     this.neck.rotation.x=.09+.046*Math.sin(t*.7)
@@ -217,15 +181,20 @@ export class TitanController {
       shin.rotation.x=-.055
       foot.rotation.x=-thigh.rotation.x-knee.rotation.x-shin.rotation.x
       foot.position.y=-5.1+.12*rock*rock+.37*lift
-      arm.rotation.z=s*(.19+.055*breath)
-      arm.rotation.x=-s*.19*Math.cos(phase)
+      const low=this.preview?0:(.5+.5*Math.cos(t*.59+s*.7))**2
+      const extension=1+.98*low
+      arm.scale.y=extension
+      hand.scale.y=1/extension
+      arm.rotation.z=s*(.23+.065*breath)
+      arm.rotation.x=-s*.24*Math.cos(phase)*(1-low)
+      shoulder.rotation.x=.07*Math.sin(phase*s)
       fore.rotation.x=-.22+.13*Math.sin(t*.78+s)
       hand.rotation.z=-s*.19
       shoulder.rotation.z=s*.037*breath
     }
     for(const core of this.weakPoints) core.scale.setScalar(core.userData.size*(1+.1*Math.sin(t*3)))
     this.root.updateMatrixWorld(true)
-    for(const a of this.anchors) a.refresh()
+    for(const a of this.anchors) a.refresh(dt)
     if(Math.floor(prev*rate/Math.PI)!==Math.floor(phase/Math.PI)) {
       onStep?.(this.sides[rock>0?0:1].foot.getWorldPosition(new T.Vector3()))
     }

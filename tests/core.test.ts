@@ -29,6 +29,9 @@ test('front ascent, moving attachment and fall',()=>{
     step()
     assert.ok(Math.abs(c.current!.world.distanceTo(p.position)-config.climb.offset)<1e-6)
   }
+  i.y=-1;step();i.y=0
+  for(let k=0;k<140;k++)step()
+  assert.equal(c.current?.rest,false)
   p.grip.value=.01
   for(let k=0;k<800;k++)step()
   assert.equal(p.state,'DEAD')

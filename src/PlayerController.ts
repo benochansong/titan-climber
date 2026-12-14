@@ -7,6 +7,7 @@ import { HealthSystem } from './HealthSystem'
 import { PlayerModel } from './PlayerModel'
 import { Controls } from './InputManager'
 import { config } from './GameConfig'
+const tilt=new Quaternion(),right=new Vector3(1,0,0)
 const c=config.player,up=new Vector3(0,1,0),base=c.height/2
 export class PlayerController {
   position=new Vector3()
@@ -36,20 +37,35 @@ export class PlayerController {
     const {climb,position:p,velocity:v,fsm}=this
     if(this.state==='DEAD')return
     fsm.duration+=dt
+    if(climb.leap){
+      climb.fly(dt,input,p,v)
+      fsm.enter(climb.active?'ATTACHING':climb.leap?'CLIMB_JUMP':'FALLING')
+      this.model.pose(dt,this)
+      return
+    }
     if(input.grab && !climb.active && this.grip.value>=config.grip.regrab){
       const a=climb.nearest(p)
       if(a){climb.attach(a,p); v.setScalar(0)}
     }
     if(climb.active){
-      climb.update(dt,input,p)
-      this.grip.update(dt,!!climb.target,input.run,climb.current?.rest&&!climb.target)
-      this.rotation.setFromUnitVectors(new Vector3(0,0,1),climb.normal)
-      fsm.enter(climb.target?'CLIMBING':'HANGING')
-      if(input.jump||!this.grip.value){
+      if(input.jump&&(input.x||input.y)){
+        if(this.grip.value>config.climb.jumpCost&&climb.startLeap(input,p,yaw)){
+          this.grip.value-=config.climb.jumpCost
+          fsm.enter('CLIMB_JUMP')
+          return
+        }
+        input.jump=false
+      }
+      climb.update(dt,input,p,yaw)
+      this.grip.update(dt,!!climb.target,input.run,climb.resting)
+      this.rotation.setFromAxisAngle(up,Math.atan2(climb.normal.x,climb.normal.z))
+      this.rotation.multiply(tilt.setFromAxisAngle(right,-Math.asin(climb.normal.y)))
+      fsm.enter(climb.state)
+      if(input.jump||!this.grip.value||climb.current?.active===false){
         v.copy(climb.normal).multiplyScalar(3.9)
         v.y=input.jump?2:0
         climb.detach()
-        fsm.enter('FALLING')
+        fsm.enter('DETACHING')
       }
     }else{
       const dir=this.direction.set(input.x,0,-input.y).normalize().applyAxisAngle(up,yaw)
@@ -65,7 +81,7 @@ export class PlayerController {
       }
       if(fsm.airborne){
         v.y-=dt*c.gravity
-        if(v.y<0) fsm.enter('FALLING')
+        if(v.y<0||this.state==='DETACHING'&&fsm.duration>.11) fsm.enter('FALLING')
       }
       p.addScaledVector(v,dt)
       if(fsm.airborne&&p.y<=base){

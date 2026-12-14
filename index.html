@@ -14,15 +14,18 @@
     <button id="help"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10"/></svg>조작 방법</button>
     <button id="again" hidden>처음부터 다시 시작</button>
   </section>
-  <footer><span>PHASE 01</span><b></b>PROTOTYPE</footer>
+  <footer><span>PHASE 02</span><b></b>PROTOTYPE</footer>
   <aside><small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em></aside>
 </main>
 <dialog><h3>조작 방법</h3>
-<div id="keys"></div><button id="close">돌아가기</button></dialog>
+<div id="keys"></div>
+<label>추적 거리 <input id="zoom" type="range" min=".78" max="1.5" step=".05" value="1"></label>
+<label>화면 진동 <input id="shake" type="range" min="0" max="1" step=".1" value=".6"></label>
+<label>등반 보조 <input type="checkbox" id="assist" checked></label><button id="close">돌아가기</button></dialog>
 <div id="hud" hidden>
 <header>STONE GUARDIAN <small>암석의 수호자</small><progress id="boss" value="100" max="100"></progress></header>
 <div id="stats"></div>
-<div id="altitude"><small>ALTITUDE</small><strong id="height"></strong><em id="state"></em></div>
+<div id="altitude"><small>ALTITUDE</small><strong id="height"></strong><em id="state"></em><section id="route"></section></div>
 <div id="hint"></div><div id="warning">LOW GRIP</div>
 <div id="quick">WASD 이동　 SHIFT 가속　 SPACE 점프 / 이탈　 E 붙잡기　 ESC 일시 정지</div>
 </div><pre id="debug" hidden></pre>

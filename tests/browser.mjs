@@ -19,6 +19,12 @@ try{
  await page.click('#start')
  await page.waitForFunction(()=>game.mode==='play')
  await shot('play')
+ console.log('Frame sample',await page.evaluate(async()=>{
+   const frames=[]
+   for(let i=0;i<25;i++)frames.push(await new Promise(requestAnimationFrame))
+   const ms=(frames.at(-1)-frames[0])/24
+   return {ms,fps:1000/ms,calls:game.renderer.info.render.calls,triangles:game.renderer.info.render.triangles}
+ }))
  const stats=await page.evaluate(()=>{
    game.renderer.setAnimationLoop(null)
    const g=game,p=g.player,i=g.input
@@ -47,6 +53,9 @@ try{
  assert.ok(stats.jump>1&&stats.landed==='IDLE'&&stats.z<9&&stats.peak>28)
  const result=await page.evaluate(()=>{
    const g=game
+   g.input.y=-1;g.advance(.05);g.input.y=0
+   for(let k=0;k<12;k++)g.advance(.1)
+   g.player.grip.value=.01
    for(let k=0;k<400&&g.mode==='play';k++)g.advance(.1)
    const mode=g.mode, size=g.world.scene.children.length
    for(let i=0;i<10;i++){g.player.reset();g.titan.reset();g.world.reset();g.view.reset(g.player)}

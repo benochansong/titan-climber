@@ -24,6 +24,7 @@ export class GameEngine {
   private accumulator=0
   private step=1/120
   constructor(){
+    this.player.climb.limbs.onLand=p=>this.world.burst(p,false)
     this.world.scene.add(this.titan.root,this.player.model.root)
     this.renderer.shadowMap.enabled=true
     this.renderer.shadowMap.type=PCFShadowMap
@@ -35,8 +36,15 @@ export class GameEngine {
     }
     window.addEventListener('resize',resize)
     resize()
+    const settings=()=>{
+      this.view.zoom=Number((el('zoom') as HTMLInputElement).value)
+      this.view.shakeScale=Number((el('shake') as HTMLInputElement).value)
+    }
+    el('zoom').oninput=el('shake').oninput=settings
+    settings()
     el('start').onclick=()=>this.change('play',this.mode!=='pause')
     el('again').onclick=()=>this.change('play',true)
+    this.titan.showcase(true)
     this.player.model.root.visible=false
     this.view.intro()
     this.renderer.setAnimationLoop(this.frame)
@@ -46,6 +54,7 @@ export class GameEngine {
     this.input.reset()
     this.accumulator=0
     if(restart){
+      this.titan.showcase(false)
       this.world.reset()
       this.titan.reset()
       this.player.reset()
@@ -64,7 +73,8 @@ export class GameEngine {
     this.accumulator+=dt
     while(this.accumulator+1e-9>=this.step){
       this.accumulator-=this.step
-      this.titan.update(this.step,this.footstep)
+      this.titan.update(this.step*(this.debug?.speed??1),this.footstep)
+      if(this.debug?.infinite)this.player.grip.value=100
       this.player.update(this.step,this.input,this.view.yaw)
       this.view.update(this.step,this.player,this.input)
       this.input.consume()

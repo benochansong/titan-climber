@@ -1,18 +1,61 @@
-import { Object3D, Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
+import type { TitanBodyPart } from './TitanBodyPart'
+import { config } from './GameConfig'
 
+export type Kind='NORMAL'|'HANDHOLD'|'FOOTHOLD'|'REST'|'UNSTABLE'|'OVERHANG'|'JUMP'|'JOINT'|'WEAKPOINT'
+export type Route='A'|'B'|'C'|'D'
+export const surfaces={
+  stable:{cost:1,speed:1,stability:1}, smooth:{cost:1.7,speed:.82,stability:.69},
+  broken:{cost:1.5,speed:1,stability:.5}, overhang:{cost:1.3,speed:.88,stability:.42},
+  joint:{cost:1.1,speed:.97,stability:.74}, flat:{cost:1,speed:1,stability:1}
+}
+export type Surface=keyof typeof surfaces
+const up=new Vector3(0,1,0)
 export class ClimbAnchor {
-  readonly neighbors = new Set<ClimbAnchor>()
-  readonly world = new Vector3()
-  readonly normal = new Vector3()
-  constructor(readonly part:Object3D, readonly local:Vector3, readonly localNormal:Vector3, readonly rest=false) {
+  readonly neighbors=new Set<ClimbAnchor>()
+  readonly jumps=new Set<ClimbAnchor>()
+  readonly world=new Vector3()
+  readonly normal=new Vector3()
+  readonly tangent=new Vector3()
+  readonly velocity=new Vector3()
+  readonly previous=new Vector3()
+  readonly holds:Vector3[]
+  active=true
+  canJump=true
+  maxDistance:number=config.climb.stepLimit
+  get rest(){return this.kind==='REST'}
+  get risk(){return this.profile.stability<.72}
+  get destructible(){return this.surface==='broken'}
+  get profile(){return surfaces[this.surface]}
+  get difficulty(){return 'ABCD'.indexOf(this.route)+1}
+  constructor(readonly id:string, readonly part:TitanBodyPart|Group, readonly local:Vector3,
+    readonly localNormal:Vector3, readonly route:Route, readonly kind:Kind,
+    readonly surface:Surface, readonly titanId='guardian'){
+    const side=up.clone().cross(localNormal).normalize()
+    this.holds=[0,1,2,3].map(i=>{
+      const p=local.clone().addScaledVector(side,(i%2?1:-1)*(i<2?.34:.23))
+      p.y+=i<2?.72:this.rest?-.88:-.54
+      if(this.rest&&i>=2)p.addScaledVector(localNormal,config.climb.offset)
+      if(this.destructible)p.y+=i%2?.105:-.09
+      return p
+    })
     this.refresh()
   }
-  refresh() {
+  refresh(dt=0) {
+    this.previous.copy(this.world)
     this.world.copy(this.local).applyMatrix4(this.part.matrixWorld)
     this.normal.copy(this.localNormal).transformDirection(this.part.matrixWorld)
+    this.tangent.crossVectors(up,this.normal).normalize()
+    this.velocity.subVectors(this.world,this.previous).multiplyScalar(dt>0?1/dt:0)
   }
-  connect(other:ClimbAnchor) {
+  connect(other:ClimbAnchor,jump=false){
     this.neighbors.add(other)
     other.neighbors.add(this)
+    if(jump){this.jumps.add(other);other.jumps.add(this)}
+  }
+  reachable(b:ClimbAnchor,jump=false){
+    return this.active && b.active && this.normal.dot(b.normal)>-.3 &&
+      (jump?this.canJump:!this.jumps.has(b)) &&
+      this.world.distanceToSquared(b.world)<(jump?config.climb.leap:Math.min(this.maxDistance,b.maxDistance))**2
   }
 }

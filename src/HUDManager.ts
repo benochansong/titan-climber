@@ -11,7 +11,7 @@ export class HUDManager {
   })
   constructor(){
     const dialog=document.querySelector('dialog')!
-    el('keys').innerHTML=[['W A S D','이동 · 등반'],['MOUSE','시점 회전'],['SHIFT','달리기 · 고속 등반'],['SPACE','점프 · 등반 중 이탈'],['E','거인 붙잡기'],['ESC','일시 정지']].map(([k,v])=>'<div><kbd>'+k+'</kbd>'+v+'</div>').join('')
+    el('keys').innerHTML=[['W A S D','이동 · 등반'],['MOUSE','시점 회전'],['SHIFT','달리기 · 고속 등반'],['SPACE','점프 · 등반 중 이탈'],['E','거인 붙잡기'],['방향 + SPACE','도약 후 E로 붙잡기'],['ESC','일시 정지']].map(([k,v])=>'<div><kbd>'+k+'</kbd>'+v+'</div>').join('')
     el('help').onclick=()=>dialog.showModal()
     el('close').onclick=()=>dialog.close()
   }
@@ -33,6 +33,15 @@ export class HUDManager {
     document.body.classList.toggle('wind',p.velocity.y< -12)
     el('height').textContent=p.height.toFixed(1)+' M'
     el('state').textContent=p.state
-    el('hint').textContent=!p.climb.active&&p.climb.nearest(p.position)?'E　붙잡기':''
+    const c=p.climb,a=c.current
+    const route=el('route')
+    const assist=(el('assist') as HTMLInputElement).checked
+    route.hidden=!a||!assist
+    if(a&&assist){
+      const dirs=[[0,1,'↑'],[0,-1,'↓'],[-1,0,'←'],[1,0,'→']] as const
+      const next=dirs.map(([x,y,s])=>c.choose(a,x,y)?s:c.choose(a,x,y,true)?s+' JUMP':'').join(' ')
+      route.textContent=a.route+' / '+a.part.name+' · '+a.surface.toUpperCase()+'\n'+(c.resting?'REST POINT':a.risk?'UNSTABLE SURFACE':a.kind==='JOINT'?'JOINT MOVING':'')+'\n'+next
+    }
+    el('hint').textContent=c.leap?'E　공중 붙잡기':a?.kind==='JUMP'&&assist?'W + SPACE　도약 후 E':!p.climb.active&&p.climb.nearest(p.position)?'E　붙잡기':''
   }
 }
