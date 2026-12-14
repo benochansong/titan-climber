@@ -1,3 +1,4 @@
+import { trim } from './EquipmentVisuals'
 import * as T from 'three'
 import { Relief, finish } from './SurfaceDetail'
 import { lit, randomSource, Sculpt } from './art'
@@ -33,6 +34,7 @@ export class Adaptive {
 }
 export class VisualDirector {
   private relief?: Relief
+  private untrim?: () => void
   private fill = new T.PointLight(0xffcb81, 0, 18)
   private sun: T.DirectionalLight
   private rim: T.DirectionalLight
@@ -110,6 +112,8 @@ export class VisualDirector {
     this.mount()
   }
   clear() {
+    this.untrim?.()
+    this.untrim = undefined
     this.relief?.dispose()
     this.relief = undefined
   }
@@ -117,6 +121,7 @@ export class VisualDirector {
     const g = this.g
     this.id = Math.max(0, registry.indexOf(g.hunt.boss))
     this.relief = new Relief(g, this.id)
+    this.untrim = trim(g)
     this.gate.visible = this.id === 0
     this.sun.color.setHex(sunColors[this.id])
     this.rim.color.setHex(this.id === 0 ? 0x9eddec : auras[this.id])

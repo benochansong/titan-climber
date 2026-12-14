@@ -37,6 +37,19 @@ export class PlayerModel {
     a.box(0x272e39, [-0.25, 0.29, 0.315], [0.086, 1.15, 0.08], [0, 0, 0.56])
     a.box(ice, [-0.32, 0.41, 0.357], [0.028, 0.78, 0.019], [0, 0, 0.56], true)
     a.stone(red, [0, 0.559, 0], [0.52, 0.159, 0.46])
+    for (const s of [-1, 1]) {
+      a.stone(0x394958, [s * 0.16, 0.764, 0.01], [0.115, 0.234, 0.28], [0, 0, -s * 0.12], 0.026)
+      a.ring(0xd39252, [s * 0.139, 0.744, 0.159], 0.048, 0.013)
+      a.box(ice, [s * 0.133, 0.744, 0.175], [0.052, 0.019, 0.022], [0, 0, 0], true)
+      a.line(0xd99359, [s * 0.205, 0.42, -0.172], [s * 0.074, 0.11, -0.167], 0.025, false)
+      a.stone(0x415364, [s * 0.161, 0.381, 0.285], [0.158, 0.219, 0.116], [0, 0, s * 0.14])
+      a.ring(ice, [s * 0.15, 0.22, 0.344], 0.064, 0.009, true, 14)
+      for (let j = 0; j < 4; j++)
+        a.box(0x94a6a6, [s * 0.156, 0.323 + j * 0.038, 0.348], [0.115, 0.018, 0.035], [0, 0, s * 0.21])
+      a.box(0xbe5129, [s * 0.218, 0.067, 0.205], [0.101, 0.117, 0.042])
+    }
+    a.stone(0x222838, [0, 0.757, 0.176], [0.185, 0.202, 0.073])
+    a.box(red, [0, 0.79, 0.221], [0.155, 0.036, 0.012])
     a.bake(this.torso)
     this.torso.add(this.scarf)
     this.scarf.position.set(0.16, 0.534, 0.21)
@@ -59,10 +72,25 @@ export class PlayerModel {
         [hand ? 0.158 : 0.21, -joint.position.y + 0.058, hand ? 0.172 : 0.229],
       )
       a.stone(plate, [0, hand ? -0.035 : -0.34, 0], [0.21, 0.195, 0.237])
+      if (hand)
+        for (let j = 0; j < 3; j++)
+          a.stone(
+            j === 0 ? 0xc2b095 : 0x5c7082,
+            [s * 0.041, -0.012 - j * 0.058, 0],
+            [0.236 - j * 0.014, 0.12, 0.281],
+            [0.04, 0, s * 0.29],
+            0.026,
+          )
       a.bake(limb)
       a.stone(cloth, [0, -0.155, 0], [0.176, hand ? 0.359 : 0.41, 0.198])
       a.box(plate, [0, -0.169, 0.071], [0.136, 0.19, 0.071])
       a.stone(dark, [0, hand ? -0.344 : -0.381, hand ? 0 : -0.035], [0.18, 0.191, hand ? 0.193 : 0.326])
+      for (let j = 0; j < 3; j++)
+        a.box(j === 1 ? 0xdd8743 : plate, [0, -0.232 - j * 0.041, 0.099], [0.169, 0.024, 0.061])
+      if (hand)
+        for (let j = 0; j < 4; j++)
+          a.box(0x465261, [s * 0.068, -0.399, -0.071 + j * 0.046], [0.062, 0.117, 0.042])
+      else a.box(0x292b34, [0, -0.47, -0.04], [0.209, 0.064, 0.346])
       a.bake(joint)
     }
   }
@@ -110,6 +138,13 @@ export class PlayerModel {
           ? 0.025 * Math.sin(t * 0.26)
           : 0
     this.torso.position.y += s.fatigueRatio * 0.032 * Math.sin(t)
+    this.torso.rotation.y = T.MathUtils.damp(
+      this.torso.rotation.y,
+      walk ? 0.12 * Math.sin(t) : p.hook.connected ? 0.12 : 0.028 * Math.sin(t * 0.31),
+      9,
+      dt,
+    )
+    this.scarf.scale.x = 1 + Math.min(0.21, p.velocity.length() * 0.008)
     for (const [i, l] of this.limbs.entries()) {
       const released =
         (i < 2 && p.climb.limbs.busyHands > 0 && (i === 1 || p.climb.limbs.busyHands === 2)) ||

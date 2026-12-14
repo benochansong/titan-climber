@@ -39,6 +39,22 @@ function model(index: number) {
     art.box(color, [0, 0.065, -l * 0.38], [0.185, 0.044, l * 0.84], [0, 0, 0], true)
     art.ring(color, [0, 0.056, -l * 0.9], 0.074, 0.02, true)
   }
+  for (const s of [-1, 1]) {
+    if (index === 0) {
+      art.line(0xb39158, [s * 0.185, 0, -0.17], [s * 0.081, 0, -0.54], 0.032, false)
+      art.line(color, [s * 0.161, 0, -0.28], [s * 0.038, 0, -0.85], 0.013)
+    } else if (index === 1) {
+      art.add(new T.TorusGeometry(0.235, 0.034, 5, 12), color, [s * 0.322, 0, -1.46], [0, 1.57, 0], true)
+      art.box(bronze, [s * 0.32, 0, -1.46], [0.05, 0.215, 0.215], [0.78, 0, 0])
+    } else if (index === 4) {
+      art.line(bronze, [0, 0, -1.27], [s * 0.204, 0, -1.87], 0.031, false)
+      art.line(color, [s * 0.204, 0, -1.87], [s * 0.037, 0, -2.36], 0.017)
+    } else
+      for (let j = 0; j < (index === 2 ? 7 : 3); j++) {
+        art.box(bronze, [s * 0.099, 0.078, -j * 0.113], [0.022, 0.155, 0.062], [0.29, 0, 0])
+        art.box(color, [s * 0.116, 0.077, -j * 0.113], [0.016, 0.095, 0.029], [0.29, 0, 0], true)
+      }
+  }
   art.bake(root)
   return root
 }
@@ -46,7 +62,8 @@ function orb(radius: number) {
   return new T.Mesh(new T.IcosahedronGeometry(radius, 1), new T.MeshBasicMaterial({ color: 0x73eaff }))
 }
 export class CombatEffects {
-  private arms = weapons.map((_, j) => model(j))
+  readonly tint = new Array<number>(5).fill(0)
+  readonly arms = weapons.map((_, j) => model(j))
   private glow = orb(0.105)
   private shots: Array<ReturnType<typeof orb>>
   private charges = Array.from({ length: 3 }, () => orb(0.175))
@@ -124,7 +141,7 @@ export class CombatEffects {
     const swing = a ? T.MathUtils.clamp((a.elapsed - a.w.wind) / a.w.active, 0, 1) : 0
     for (const obj of this.arms) obj.visible = free && obj === arm && !c.install
     this.glow.visible = !!(c.drive || c.charging || c.recoil || c.install) && !this.reduced
-    this.glow.material.color.setHex(c.drive ? 0xff8031 : c.w.color)
+    this.glow.material.color.setHex(c.drive ? 0xff8031 : this.tint[c.weapon] || c.w.color)
     this.glow.scale.setScalar(1 + 1.65 * c.progress)
     if (free && ready) {
       for (const k of [0, 1]) {
@@ -168,7 +185,7 @@ export class CombatEffects {
       this.trail.setMatrixAt(this.stamp++ % 12, this.tip.matrix)
       this.trail.count = Math.min(12, ++this.trailCount)
       this.trail.instanceMatrix.needsUpdate = true
-      this.trail.material.color.setHex(c.drive ? 0xff8a31 : c.w.color)
+      this.trail.material.color.setHex(c.drive ? 0xff8a31 : this.tint[c.weapon] || c.w.color)
     } else this.trail.count = this.trailCount = 0
     this.shots.forEach((mesh, j) => {
       const shot = c.shots[j]

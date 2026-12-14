@@ -246,7 +246,7 @@ export class HuntStage {
           b.intro = smooth(k, 0.08, 0.63)
           t.update(0, undefined, ai)
           const angle = view.reduced ? 0.5 : 0.2 + 0.96 * (1 - smooth(k, 0.12, 0.97)),
-            r = (b.dragon ? 81 : 73) - k * 11
+            r = (b.dragon ? 91 : 73) - k * 11
           cam.position.set(Math.sin(angle) * r, (b.dragon ? 9 : 31) - k * 7, -Math.cos(angle) * r)
           if (b.ice) {
             cam.position.multiplyScalar(1.53)
@@ -258,13 +258,13 @@ export class HuntStage {
           }
           cam.lookAt(0, b.altitude * (0.65 + 0.35 * k) * t.root.scale.y, -4)
           if (b.ocean) {
-            cam.position.set(61 - 50 * k, 106 + 34 * k, -83)
+            cam.position.set(61 - 50 * k, 103 + 30 * k, -101 + 12 * k)
             cam.lookAt(0, 98, -8)
           }
           if (b.divine) {
-            const pull = smooth(k, 0.1, 0.81)
-            cam.position.set(17 + 73 * pull, 3 + 111 * pull, 51 + 158 * pull)
-            cam.lookAt(0, 9 + 96 * pull, 0)
+            const pull = view.reduced ? 1 : smooth(k, 0.07, 0.72)
+            cam.position.set(17 + 66 * pull, 3 + 91 * pull, 51 + 213 * pull)
+            cam.lookAt(0, 9 + 104 * pull, 0)
           }
           if (b.legs.length && Math.floor(u * 6) !== Math.floor((u - dt) * 6) && k < 0.7)
             world.burst(b.legs[Math.floor(u * 6) % b.legs.length].foot.motion.position)

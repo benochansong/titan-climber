@@ -1,3 +1,4 @@
+import { ornaments } from './TitanOrnaments'
 import * as T from 'three'
 import { randomSource, Sculpt } from './art'
 import type { GameEngine } from './GameEngine'
@@ -163,7 +164,12 @@ export class Relief {
     readonly g: GameEngine,
     readonly id: number,
   ) {
-    const stone = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, flatShading: true })
+    const stone = new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: [0.82, 0.36, 0.68, 0.47, 0.27, 0.48, 0.31, 0.29][id],
+      metalness: [0.07, 0.7, 0.09, 0.18, 0.14, 0.61, 0.12, 0.54][id],
+      flatShading: true,
+    })
     this.owned.add(stone)
     finish(stone, id)
     const copies = new Map<T.Material, T.Material>()
@@ -183,11 +189,16 @@ export class Relief {
       decorate(part.surface)
       for (const m of part.children) if (m instanceof T.Mesh && m.userData.zone) decorate(m)
       const a = new Sculpt(randomSource(91 + part.name.length))
-      if (id !== 0 || !monolith(a, part.name)) continue
+      if (!(id === 0 ? monolith(a, part.name) : ornaments(a, id, part.name))) continue
       const root = new T.Group()
       a.bake(root, stone)
       part.add(root)
-      this.mounts.push({ root, parent: part, distance: 96, level: 0 })
+      this.mounts.push({
+        root,
+        parent: part,
+        distance: [96, 122, 138, 186, 214, 196, 248, 510][id],
+        level: 0,
+      })
     }
   }
   draw(time: number, quality: number) {
@@ -197,7 +208,22 @@ export class Relief {
       const d = m.parent.getWorldPosition(this.focus).distanceTo(this.g.view.camera.position) / m.distance
       const target = d < 0.25 ? 0 : d < 0.62 ? 1 : d < 1 ? 2 : 3
       if (target < m.level || d > [0.27, 0.65, 1.05, Infinity][m.level]) m.level = target
-      m.root.visible = m.level <= quality && m.level !== 3
+      const n = m.parent.name,
+        h = this.g.hunt
+      m.root.visible = m.level <= quality && m.level !== 3 && !this.g.combat.damage.zones.get(n)?.detached
+      if (!m.root.visible) continue
+      if (this.id === 3 && n.startsWith('Wing')) {
+        const lost = this.g.beast?.dead(n.includes('-') ? 'Port' : 'Starboard')
+        m.root.rotation.x = 0.036 * Math.sin(time * 5 + Number(n.at(-1)))
+        m.root.scale.z = lost ? 0.54 : 1
+      }
+      if (this.id === 7 && h.phase >= 2) {
+        const layer = h.phase >= 3 ? 2 : 1
+        const shift = layer * (1 + 0.66 * Math.sin(time * 1.72 + n.length))
+        m.root.position.y = shift
+        m.root.position.x = n.includes('-') ? -shift : /1$/.test(n) ? shift : 0
+        if (n === 'Fortress' || n === 'Back') m.root.rotation.y = 0.09 * layer * Math.sin(time * 0.89)
+      }
     }
   }
   dispose() {
