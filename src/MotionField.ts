@@ -247,8 +247,11 @@ export class MotionField {
     return this.b.ocean && this.depth > -0.6
   }
   capsule() {
-    if (this.cooldown || this.oxygen >= 100 || !this.capsules) return
-    this.oxygen = Math.min(100, this.oxygen + oxygenConfig.capsule)
+    if (this.cooldown || this.oxygen >= this.b.p.survival.stats.oxygen || !this.capsules) return
+    this.oxygen = Math.min(
+      this.b.p.survival.stats.oxygen,
+      this.oxygen + oxygenConfig.capsule * (1 + this.b.p.survival.stats.heal / 100),
+    )
     this.capsules--
     this.cooldown = oxygenConfig.cooldown
     this.b.hazards.lessons[2] = true
@@ -297,7 +300,13 @@ export class MotionField {
             : i.run
               ? -o.boost
               : -o.swim
-    this.oxygen = clamp(this.oxygen + dt * rate, 0, o.max)
+    this.oxygen = clamp(
+      this.oxygen + dt * rate * (rate < 0 ? 1 - p.survival.stats.drain / 100 : 1),
+      0,
+      p.survival.stats.oxygen,
+    )
+    if (this.oxygen < 15 && p.survival.gear.has('abyss') && p.survival.gear.trigger('oxygen'))
+      this.oxygen += 25
     if (!this.oxygen) {
       this.exhaustion += dt
       if (this.exhaustion >= 1) p.survival.damage(o.damage, 'ENVIRONMENT_DAMAGE', true)
@@ -339,11 +348,16 @@ export class MotionField {
       }
       current
         .multiplyScalar(
-          this.currentScale * (1 - this.b.tendrils.filter((_, k) => this.b.dead('Organ' + k)).length * 0.06),
+          this.currentScale *
+            (1 - p.survival.stats.current / 100) *
+            (1 - this.b.tendrils.filter((_, k) => this.b.dead('Organ' + k)).length * 0.06),
         )
         .clampLength(0, 12)
       if (a && !i.hold && !a.rest)
-        p.survival.balance = Math.max(0, p.survival.balance - dt * current.length() * 0.25)
+        p.survival.balance = Math.max(
+          0,
+          p.survival.balance - dt * current.length() * 0.25 * (1 - p.survival.stats.water / 100),
+        )
     }
   }
   accelerate(v: T.Vector3, dt: number) {
@@ -372,7 +386,7 @@ export class MotionField {
     if (this.wet && !last?.anchor.active) {
       const rise = i.jump || i.rise
       cmd.y = i.hold ? -1 : rise ? 1 : 0
-      cmd.normalize().multiplyScalar((i.run ? 11 : 6) * s.combatSpeed)
+      cmd.normalize().multiplyScalar((i.run ? 11 : 6) * (1 + s.stats.swim / 100) * s.combatSpeed)
       cmd.addScaledVector(this.current, 0.42)
       if (!rise && !i.hold) cmd.y += clamp((this.depth + 0.21) * 3, -1, 1.25)
       v.lerp(cmd, 1 - Math.exp(-dt * 3.7))
@@ -388,7 +402,7 @@ export class MotionField {
       if (side) cmd.set(0, i.y, i.x).normalize()
       else cmd.addScaledVector(up, -up.dot(cmd))
       const k = 1 - Math.exp(-dt * (on ? 13 : 1.3))
-      cmd.multiplyScalar((i.run ? 9.5 : 4.9) * s.combatSpeed)
+      cmd.multiplyScalar((i.run ? 9.5 : 4.9) * (1 + s.stats.move / 100) * s.combatSpeed)
       v.lerp(cmd.addScaledVector(up, v.dot(up)), k)
       if (on && i.jump) {
         v.addScaledVector(last ? Y : up, 8.1)

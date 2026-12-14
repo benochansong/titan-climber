@@ -442,7 +442,7 @@ export class FinalEncounter {
       g.update(dt, p.position, time, mode, (key) => b.dead(key))
       if (prev !== g.mode) this.changes++
       if (a && g.mode !== 'NORMAL' && !i.hold && !a.rest)
-        p.survival.balance = Math.max(0, p.survival.balance - 2 * dt)
+        p.survival.balance = Math.max(0, p.survival.balance - 2 * dt * (1 - p.survival.stats.gravity / 100))
     }
     this.attack(dt, i)
     if (a && a.id !== this.lastHold) {
@@ -529,7 +529,9 @@ export class FinalEncounter {
         Math.ceil(v) +
         ' · ' +
         status +
-        '</b><progress max="100" value="' +
+        '</b><progress max="' +
+        b.p.survival.stats.oxygen +
+        '" value="' +
         Math.round(v) +
         '"></progress>' +
         Math.max(0, f.depth).toFixed(1) +

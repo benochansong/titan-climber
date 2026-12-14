@@ -33,13 +33,13 @@ export class HealthSystem {
     this.continuous -= dt
     this.flash = Math.max(0, this.flash - dt)
   }
-  hit(amount: number, cause: Damage, ongoing = false) {
+  hit(amount: number, cause: Damage, ongoing = false, guard?: (n: number) => number) {
     if (!this.value || this.invincible || amount <= 0 || (ongoing ? this.continuous : this.immunity) > 0)
       return 0
     if (ongoing) this.continuous = survival.continuousInterval
     else this.immunity = survival.protection
     this.last = cause
-    const taken = Math.min(amount, this.value)
+    const taken = Math.min(guard ? guard(amount) : amount, this.value)
     this.value -= taken
     this.flash = 0.31
     return taken

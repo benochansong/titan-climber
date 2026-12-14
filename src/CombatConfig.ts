@@ -158,6 +158,9 @@ export type Technique =
   | 'METEOR_HAMMER'
   | 'CORE_BOMB'
 export type Strike = {
+  build?: ReturnType<typeof import('./Progression').calculate>
+  burst?: boolean
+  crit?: boolean
   serial: number
   weapon: Equipment
   technique: Technique

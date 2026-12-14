@@ -282,7 +282,7 @@ test('three archive entries, repeat rewards, idempotence and next unlocks', () =
     assert.deepEqual(first.reward, boss.reward)
     assert.equal(h.records.grant(boss.id, boss, sample as import('../src/HuntRecords').Stats, 48), undefined)
     const repeat = h.records.grant(boss.id + '-2', boss, sample as import('../src/HuntRecords').Stats, 48)
-    assert.equal(repeat?.reward[1], 0)
+    assert.equal(repeat?.reward[1], boss === storm ? 1 : 2)
     assert.equal(h.records.data.materials[boss.id], 2)
   }
   assert.ok(h.records.data.unlocked.includes('abyss'))

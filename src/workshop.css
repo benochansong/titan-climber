@@ -1,0 +1,338 @@
+#basecamp,
+#workshop {
+  --edge: #89b2bf4a;
+  --muted: #a5bac2;
+  font:
+    600 14px/1.5 'Barlow Condensed',
+    'Malgun Gothic',
+    sans-serif;
+  color: #f1f2eb;
+}
+#basecamp {
+  position: fixed;
+  right: 4%;
+  top: 5%;
+  width: min(335px, 36vw);
+  padding: 16px 20px;
+  background: linear-gradient(115deg, #09151fed, #07121abc);
+  border-top: 2px solid var(--gold);
+  backdrop-filter: blur(10px);
+}
+#basecamp > div + div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 10px;
+}
+#basecamp button,
+#workshop button {
+  font: inherit;
+  letter-spacing: 0.015em;
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  display: inline-flex;
+  margin: 2px;
+  padding: 7px 12px;
+  border: 1px solid var(--edge);
+  background: #10212cd6;
+}
+#basecamp button {
+  font-size: 12px;
+  padding: 6px 2px;
+  margin: 1px;
+}
+#workshop button:disabled {
+  opacity: 0.46;
+  cursor: default;
+  transform: none;
+}
+#basecamp button:hover,
+#workshop button:enabled:hover,
+#workshop .on {
+  background: #433629;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.pilot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 14px;
+  align-items: center;
+}
+.pilot b {
+  color: var(--gold);
+  font-size: 15px;
+}
+.pilot span {
+  color: #c8dee6;
+  overflow-wrap: anywhere;
+}
+.pilot progress {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 4px;
+  margin: 8px 0;
+  --color: var(--gold);
+  accent-color: var(--gold);
+}
+#workshop {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 75% 20%, #204457d9, transparent 65%),
+    linear-gradient(130deg, #040e16fa, #06111af5);
+  z-index: 30;
+  padding: 4vh 4vw;
+}
+.bay {
+  max-width: 1260px;
+  margin: auto;
+}
+.mast,
+.rail,
+.filters,
+.kits > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mast {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.mast small {
+  letter-spacing: 0.28em;
+}
+.mast h2 {
+  font: 400 clamp(34px, 5vh, 70px)/1.2 Anton;
+  letter-spacing: 0.03em;
+  margin: 4px 0;
+}
+.mast .pilot {
+  min-width: 32%;
+}
+.rail {
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-block: 1px solid var(--edge);
+}
+#workshop .rail button {
+  flex: 1;
+  white-space: nowrap;
+  border-color: transparent;
+}
+#workshop .rail button.on {
+  border-bottom: 2px solid var(--gold);
+}
+.bay [role='status'] {
+  padding: 11px 0;
+  color: var(--gold);
+  font-weight: bold;
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) 1.2fr;
+  gap: 2vw;
+}
+#workshop input,
+#workshop select {
+  position: static;
+  font: inherit;
+  letter-spacing: 0;
+  color: #fff;
+  border: 1px solid var(--edge);
+  background: #0b1922;
+  padding: 7px;
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+}
+#workshop #find {
+  flex: 1;
+}
+.shelf {
+  margin-top: 9px;
+  height: 52vh;
+  overflow: auto;
+  padding-right: 6px;
+  scrollbar-color: #b09263 #07131c;
+}
+#workshop .shelf button {
+  width: calc(100% - 5px);
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 62px;
+}
+.shelf b {
+  margin-left: auto;
+  color: var(--gold);
+}
+.shelf span {
+  font-size: 17px;
+}
+#workshop .shelf small,
+.branches small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.gem {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: #b6cdd7;
+  background: linear-gradient(135deg, #38546977, #08131a);
+  border: 1px solid currentColor;
+  font: normal 21px/1 sans-serif;
+  clip-path: polygon(0 0, 80% 0, 100% 20%, 100% 100%, 20% 100%, 0 80%);
+}
+.gem.r1 {
+  color: #72ceff;
+}
+.gem.r2 {
+  color: #c7a4ff;
+}
+.gem.r3 {
+  color: #ffb750;
+}
+.gem.r4 {
+  color: #6affe4;
+}
+#workshop h3 {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font: 400 clamp(23px, 3.7vh, 42px)/1.2 Anton;
+  letter-spacing: 0.03em;
+  margin: 10px 0;
+  color: white;
+}
+#workshop h4 {
+  font-size: 17px;
+  margin: 12px 0;
+  color: var(--gold);
+}
+.spec {
+  background: linear-gradient(135deg, #102735ed, #08141cee);
+  padding: 20px 24px;
+  border: 1px solid var(--edge);
+  border-top: 2px solid var(--gold);
+}
+#workshop p {
+  line-height: 1.65;
+  margin: 10px 0;
+  color: #c1d4dc;
+}
+#workshop button.prime {
+  background: linear-gradient(110deg, #db9d4c, #ffda8f);
+  color: #21180a;
+  border-color: #ffdf9a;
+  min-width: 130px;
+}
+#workshop .up {
+  color: #74f2cc;
+}
+#workshop .down {
+  color: #ff9580;
+}
+.delta {
+  display: flex;
+  gap: 5px 18px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.branches,
+.kits {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 15px;
+}
+#workshop .branches button {
+  display: block;
+  position: relative;
+  width: 100%;
+  margin: 0 0 11px;
+  min-height: 54px;
+  padding: 6px;
+}
+.branches button + button:before {
+  content: '';
+  background: #9a845e;
+  width: 1px;
+  height: 12px;
+  position: absolute;
+  top: -12px;
+  left: 50%;
+}
+.kits button:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#workshop details {
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+  padding: 12px 0;
+}
+#workshop summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.flare,
+.flare + .bench .spec,
+.levelUp {
+  animation: forge 0.85s ease-out;
+}
+@keyframes forge {
+  0% {
+    background: #fff2c7;
+    box-shadow: 0 0 34px #ffcb6f;
+    transform: scale(0.97);
+  }
+  100% {
+    box-shadow: 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
+@media (max-width: 960px) {
+  .pilot {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .bench,
+  .branches,
+  .kits {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mast {
+    flex-wrap: wrap;
+  }
+  #workshop {
+    padding: 2vh 2vw;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 720px) {
+  .bench {
+    grid-template-columns: 1fr;
+  }
+  .shelf {
+    height: 32vh;
+  }
+  #basecamp {
+    width: 44vw;
+    padding: 8px;
+    right: 2%;
+  }
+  #basecamp > div + div {
+    grid-template-columns: 1fr 1fr;
+  }
+}

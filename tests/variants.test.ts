@@ -228,7 +228,7 @@ test('thermal cycle, heat saturation, coolant, springs, hot device lock', () => 
   assert.equal(field.heat, 0)
   assert.equal(field.cooldown, 0)
 })
-test('legacy guardian clear unlocks iron without a replay or new payout', () => {
+test('legacy guardian clear unlocks iron and restores a missing material once', () => {
   const old = {
     version: 1,
     wallet: [999, 5, 10, 12],
@@ -236,10 +236,10 @@ test('legacy guardian clear unlocks iron without a replay or new payout', () => 
   }
   const save = validate(old)
   assert.deepEqual(save.unlocked, ['guardian', 'iron'])
-  assert.equal(save.version, 2)
+  assert.equal(save.version, 3)
   assert.equal(save.records['guardian-VETERAN'].count, 3)
   assert.deepEqual(save.wallet, old.wallet)
-  assert.equal(save.materials.guardian, 0)
+  assert.equal(save.materials.guardian, 1)
 })
 
 for (const [boss, id] of [

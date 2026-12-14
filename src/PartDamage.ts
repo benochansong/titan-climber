@@ -248,7 +248,11 @@ export class PartDamage {
       if (this.recent.size >= 96) this.recent.delete(this.recent.keys().next().value!)
       this.recent.set(s.serial, (seen = new Set()))
     }
-    if (seen.has(z.id) || (seen.size && s.weapon !== 'BOMB' && !(s.weapon === 'HAMMER' && s.charged))) return
+    if (
+      seen.has(z.id) ||
+      (seen.size && !s.burst && s.weapon !== 'BOMB' && !(s.weapon === 'HAMMER' && s.charged))
+    )
+      return
     seen.add(z.id)
     const surface = this.surface(h, opening)
     const weak = surfaces[surface]
@@ -258,14 +262,35 @@ export class PartDamage {
     if (old && dt > 0) rel.addScaledVector(tmp.copy(h.local).applyMatrix4(old).sub(h.point), 1 / dt)
     const angle = MathUtils.clamp(-dir.dot(h.normal), 0, 1)
     const relative = Math.max(0, Math.min(rel.dot(dir), -rel.dot(h.normal))) * Math.sqrt(angle)
-    const k = momentum(relative, w?.momentum ?? 0)
+    const a = s.build?.stats
+    const raw = momentum(relative, w?.momentum ?? 0)
+    const k = Math.min(3, raw > 1 ? raw * (1 + (a?.momentum ?? 0) / 100) : raw)
+    const crit = !!(a?.critical && weak > 1 && Math.random() * 100 < a.critical)
+    const extra = a
+      ? (s.charged ? a.charge : 0) +
+        (s.counter > 1 ? a.counter : 0) +
+        (weak > 1 ? a.weak : 0) +
+        (crit ? a.critDamage : 0) +
+        (z.core ? a.core : 0) +
+        (s.stage === 3 ? a.combo : 0) +
+        (s.technique === 'CLIMB_ATTACK' ? a.climbHit : 0) +
+        (['METEOR_HAMMER', 'THUNDER_DIVE'].includes(s.technique) ? a.dive : 0)
+      : 0
+    const structure = a
+      ? a.part +
+        (z.joint ? a.joint : 0) +
+        (z.armor || z.level ? a.shell : 0) +
+        (relative >= 16 && k > 1 && s.build?.active.includes('reaper') ? 20 : 0)
+      : 0
+    const penetration = s.penetration * (1 + structure / 100)
     const precision = s.weapon === 'RIFLE' ? (s.aim ? 1.15 : 1) * (weak > 1 ? 1.5 : 1) : 1
     const multiplier =
       s.combo *
       weak *
       k *
       s.counter *
-      (s.boost ? 1.35 : 1) *
+      (1 + extra / 100) *
+      (s.boost ? 1.35 + (a?.drive ?? 0) / 100 : 1) *
       precision *
       (opening && (z.core || z.plate) ? 1.25 : 1) *
       ((z.level || z.core) && s.weapon === 'BLADE' ? 1.25 : z.level && s.weapon === 'SPEAR' ? 1.18 : 1) *
@@ -280,12 +305,14 @@ export class PartDamage {
     const prev = z.level,
       before = z.durability
     z.damage += damage
-    z.durability = Math.max(0, before - damage * s.penetration)
+    z.durability = Math.max(0, before - damage * penetration)
     z.lastSurface = surface
     z.exposed = weak > 1
     const threshold = prev !== z.level
     const hit: Hit = {
       ...s,
+      penetration,
+      crit,
       titanId: z.titanId,
       partId: z.id,
       point: h.point.clone(),
@@ -296,7 +323,7 @@ export class PartDamage {
       relative,
       momentum: k,
       damage,
-      impulse: damage * s.penetration,
+      impulse: damage * penetration,
       threshold,
       remaining: z.durability,
     }

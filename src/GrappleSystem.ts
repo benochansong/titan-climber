@@ -105,7 +105,14 @@ export class GrappleSystem {
       s = p.survival
     const rescue = this.rescue,
       goal = this.aim.find(p, rescue, this.precision)
-    if (!s.spendEnergy((rescue ? g.rescue : g.shot) * this.tuning.cost)) {
+    const cost = s.gear.energyCost((rescue ? g.rescue : g.shot) * this.tuning.cost, 'shot')
+    const reserve =
+      rescue &&
+      goal &&
+      s.energy < cost &&
+      (s.gear.has('m11') || s.gear.build.learned.rescue === 3) &&
+      s.gear.trigger('battery')
+    if (!reserve && !s.spendEnergy(cost)) {
       this.say('LOW ENERGY')
       return
     }
@@ -116,7 +123,7 @@ export class GrappleSystem {
     this.head.copy(this.launch)
     this.direction.copy(this.aim.direction)
     this.firing = true
-    this.cooldown = g.cooldown
+    this.cooldown = g.cooldown * (1 - s.stats.cool / 100)
     this.flash = 0.095
     this.travelled = this.returnTime = 0
     this.say(rescue ? 'EMERGENCY GRAPPLE' : '', 0.38)
@@ -140,12 +147,16 @@ export class GrappleSystem {
     }
     const dir = a ? this.temp.subVectors(a.world, this.head) : this.direction
     const remain = a ? dir.length() : Infinity
-    const step = Math.min(this.aim.range - this.travelled, g.projectile * dt, remain)
+    const step = Math.min(
+      this.aim.range - this.travelled,
+      g.projectile * (1 + p.survival.stats.launch / 100) * dt,
+      remain,
+    )
     this.before.copy(this.head)
     this.head.addScaledVector(dir.normalize(), step)
     this.travelled += step
     const contact = p.collision.obstruction(this.before, this.head, remain <= step ? 0.16 : 0.005)
-    if (contact || this.head.distanceTo(p.position) > g.max || this.head.y < 0) {
+    if (contact || this.head.distanceTo(p.position) > this.rope.maximum || this.head.y < 0) {
       if (contact) this.head.copy(contact.point)
       this.miss()
       return
@@ -197,6 +208,8 @@ export class GrappleSystem {
       s = p.survival
     if (!this.anchor) return
     const a = this.anchor
+    if (!broken && p.velocity.length() > 16 && s.gear.has('storm') && s.gear.trigger('storm', 8))
+      p.velocity.multiplyScalar(1.16).clampLength(0, g.maxSpeed)
     if (jump) {
       if (p.velocity.length() > 7) this.combo.award(1, a.id)
       p.velocity.y += Math.min(4, 1.8 + p.velocity.length() * 0.11)
@@ -249,8 +262,11 @@ export class GrappleSystem {
     this.released = false
     this.boost = this.grabBuffer = 0
     if (this.firing) this.miss()
-    if (!a.rest) s.adjustGrip(-g.catchCost)
-    s.balance = Math.max(24, s.balance - p.velocity.distanceTo(a.velocity) * 0.64)
+    if (!a.rest) s.adjustGrip(-g.catchCost * (1 - Math.min(0.5, s.stats.rescue * 0.1)))
+    s.balance = Math.max(
+      24,
+      s.balance - p.velocity.distanceTo(a.velocity) * 0.64 * (1 - (rescued ? s.stats.rescue * 0.08 : 0)),
+    )
     p.velocity.setScalar(0)
     p.climb.attach(a, p.position)
     p.fsm.enter('CLIMB_REATTACHING')
@@ -262,7 +278,7 @@ export class GrappleSystem {
     const p = this.p,
       s = p.survival
     if (i.boost && this.boostCD <= 0 && p.height > 0.06 && !p.climb.active && !p.climb.leap) {
-      if (!s.spendEnergy(g.boostCost * this.tuning.cost)) this.say('LOW ENERGY')
+      if (!s.spendEnergy(s.gear.energyCost(g.boostCost * this.tuning.cost, 'boost'))) this.say('LOW ENERGY')
       else {
         this.boost = g.boostTime
         this.boostCD = g.boostCooldown
@@ -304,8 +320,8 @@ export class GrappleSystem {
       }
     } else r.blocked = 0
     const tension = r.load
-    r.reel(dt, i, p, this.tuning.cost)
-    const impact = r.integrate(dt, p, a, i, yaw, this.tuning.strength)
+    r.reel(dt, i, p, s.gear.energyCost(this.tuning.cost))
+    const impact = r.integrate(dt, p, a, i, yaw, this.tuning.strength * (1 + s.stats.tension / 100))
     if (r.load > 0.79) {
       if (!this.overload) s.events.emit('ON_ROPE_OVERLOAD')
       this.overload = true
@@ -323,7 +339,10 @@ export class GrappleSystem {
       s = p.survival,
       v = p.velocity
     const input = this.temp.set(i.x, 0, -i.y).normalize().applyAxisAngle(this.up, yaw)
-    v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(input, g.thrust * 0.66 * dt)
+    v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(
+      input,
+      g.thrust * (1 + s.stats.air / 100) * 0.66 * dt,
+    )
     if (p.field) p.field.accelerate(v, dt)
     else v.y -= this.rope.gravity * dt
     v.clampLength(0, g.maxSpeed)

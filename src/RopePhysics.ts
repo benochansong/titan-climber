@@ -16,6 +16,7 @@ export class RopePhysics {
   blocked = 0
   bend = new Vector3()
   transfer = 0
+  maximum: number = g.max
   forceScale = 1
   gravity: number = config.player.gravity
   private normal = new Vector3()
@@ -34,20 +35,20 @@ export class RopePhysics {
           : 'NORMAL'
   }
   reset(distance: number, rescue = false) {
-    this.goal = this.length = MathUtils.clamp(distance, g.min, g.max)
+    this.goal = this.length = MathUtils.clamp(distance, g.min, this.maximum)
     this.rate = this.load = this.blocked = this.critical = 0
     this.taut = false
     this.payout = rescue
   }
   reel(dt: number, i: Controls, p: PlayerController, cost: number) {
-    if (i.wheel) this.goal = MathUtils.clamp(this.goal + i.wheel * g.notch, g.min, g.max)
+    if (i.wheel) this.goal = MathUtils.clamp(this.goal + i.wheel * g.notch, g.min, this.maximum)
     if (this.blocked > 0) this.goal = Math.max(this.goal, this.length)
     const delta = this.goal - this.length
     if (this.rate * delta < 0) this.rate = 0
     const speed = Math.min(
       Math.abs(delta) / dt,
       Math.sqrt(2 * g.reelAccel * Math.abs(delta)),
-      delta < 0 ? g.reel : g.extend,
+      delta < 0 ? g.reel * (1 + p.survival.stats.reel / 100) : g.extend,
     )
     this.rate += MathUtils.clamp(Math.sign(delta) * speed - this.rate, -g.reelAccel * dt, g.reelAccel * dt)
     if (this.rate < 0 && (this.blocked > 0 || !p.survival.spendEnergy(cost * g.reelCost * dt))) {
@@ -57,7 +58,7 @@ export class RopePhysics {
     if (Math.abs(delta) <= Math.abs(this.rate * dt)) {
       this.length = this.goal
       this.rate = 0
-    } else this.length = MathUtils.clamp(this.length + this.rate * dt, g.min, g.max)
+    } else this.length = MathUtils.clamp(this.length + this.rate * dt, g.min, this.maximum)
   }
   integrate(dt: number, p: PlayerController, a: ClimbAnchor, i: Controls, yaw: number, strength: number) {
     const x = p.position,
@@ -65,7 +66,10 @@ export class RopePhysics {
     const cmd = this.command.set(i.x, 0, -i.y).normalize().applyAxisAngle(this.up, yaw)
     const n = this.normal.subVectors(x, a.world).normalize()
     cmd.addScaledVector(n, -cmd.dot(n))
-    v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(cmd, g.thrust * dt)
+    v.multiplyScalar(Math.exp(-g.drag * dt)).addScaledVector(
+      cmd,
+      g.thrust * (1 + p.survival.stats.air / 100) * dt,
+    )
     if (p.field) p.field.accelerate(v, dt)
     else v.y -= this.gravity * dt
     v.clampLength(0, g.maxSpeed)
@@ -82,7 +86,7 @@ export class RopePhysics {
       const out = Math.min(
         distance - this.length,
         Math.max(0, radial - g.brake * dt) * dt,
-        g.max - this.length,
+        this.maximum - this.length,
       )
       this.length += out
       this.goal += out
@@ -90,7 +94,7 @@ export class RopePhysics {
     let impulse = 0
     if (distance > this.length) {
       const excess = distance - this.length
-      const dv = Math.min(excess / dt, Math.max(0, radial) + g.reel + 4)
+      const dv = Math.min(excess / dt, Math.max(0, radial) + g.reel * (1 + p.survival.stats.reel / 100) + 4)
       v.addScaledVector(span.normalize(), -dv)
       impulse = dv / dt
     }

@@ -150,7 +150,7 @@ export class BossField {
   }
   use() {
     if (this.iron || this.cooldown > 0 || !this.coolant || !this.heat || !this.h.fighting) return false
-    this.heat = Math.max(0, this.heat - 35)
+    this.heat = Math.max(0, this.heat - 35 * (1 + this.c.p.survival.stats.heal / 100))
     this.coolant--
     this.cooldown = 12
     return true
@@ -253,7 +253,7 @@ export class BossField {
       if (a && !a.rest && a.terrain === 'HOT SURFACE') rate += 4
       if (a && !a.rest && a.terrain === 'MOLTEN CRACK' && hot(st)) rate += 7
       if (n === 'Chest' && a && !a.rest && this.overheat > this.h.time) rate += 6
-      this.heat = T.MathUtils.clamp(this.heat + rate * dt, 0, 100)
+      this.heat = T.MathUtils.clamp(this.heat + rate * dt * (rate > 0 ? 1 - s.stats.heat / 100 : 1), 0, 100)
       this.maxHeat = Math.max(this.maxHeat, this.heat)
       if (rate < 0 && this.heat > 0) this.cooled += dt
       if (this.heat > 50 && a && !a.rest) s.adjustGrip(-dt * (this.heat > 75 ? 4 : 1.5))
@@ -351,7 +351,8 @@ export class BossField {
     if (x.serial !== this.serial) this.begin(x)
     if (f === 'impact') {
       if (x.hit) this.impact = true
-      if (x.hit && !this.lastHit && !this.iron) this.heat = Math.min(100, this.heat + 9)
+      if (x.hit && !this.lastHit && !this.iron)
+        this.heat = Math.min(100, this.heat + 9 * (1 - this.c.p.survival.stats.heat / 100))
       this.lastHit = x.hit
       return
     }
@@ -445,7 +446,11 @@ export class BossField {
     }
     if (hit && !this.impact) {
       this.impact = x.hit = true
-      if (!this.iron) this.heat = Math.min(100, this.heat + (f === 'heat' ? 24 : 12))
+      if (!this.iron)
+        this.heat = Math.min(
+          100,
+          this.heat + (f === 'heat' ? 24 : 12) * (1 - this.c.p.survival.stats.heat / 100),
+        )
       if (a.damage)
         p.survival.damage(
           a.damage * Math.min(1.55, this.h.boss.attack * p.survival.rules.damage),
@@ -462,7 +467,8 @@ export class BossField {
     for (const q of this.trail)
       if (q.life > 0) {
         q.life -= dt
-        if (this.area(q.pos, 3.2, true)) this.heat = Math.min(100, this.heat + dt * 5)
+        if (this.area(q.pos, 3.2, true))
+          this.heat = Math.min(100, this.heat + dt * 5 * (1 - this.c.p.survival.stats.heat / 100))
       }
     this.cycles()
     this.resources(dt)

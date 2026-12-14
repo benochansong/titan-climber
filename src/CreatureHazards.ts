@@ -73,7 +73,7 @@ export class CreatureHazards {
   }
   heat() {
     if (!this.b.ice || !this.frost || !this.heater || this.cooldown > 0) return
-    this.frost = Math.max(0, this.frost - 35)
+    this.frost = Math.max(0, this.frost - 35 * (1 + this.b.p.survival.stats.heal / 100))
     this.heater--
     this.cooldown = 12
     if (this.frozen) this.thaw()
@@ -104,10 +104,11 @@ export class CreatureHazards {
       if (this.frost > 0) this.lessons[2] = true
       if (!geo) this.lessons[4] = true
     }
-    this.frost = clamp(this.frost + dt * rate, 0, 100)
+    this.frost = clamp(this.frost + dt * rate * (rate > 0 ? 1 - s.stats.cold / 100 : 1), 0, 100)
+    if (this.frost >= 85 && s.gear.has('frost') && s.gear.trigger('frost', 25)) this.frost -= 25
     this.total += this.frost * dt
     this.stats[0] = this.total / this.time
-    if (this.frost >= 100 && !this.frozen) this.frozen = 2.7
+    if (this.frost >= 100 && !this.frozen) this.frozen = 2.7 * (1 - s.stats.ice / 100)
     if (this.frozen) {
       this.frozen -= dt * (this.warm ? 3 : 1) + (i.jump ? 0.55 : 0)
       i.fire = i.grab = i.jump = i.attack = i.boost = false
@@ -124,7 +125,11 @@ export class CreatureHazards {
     const force = b.shape === 'freeze' && b.ai.action?.active
     this.grip = this.warm ? 1 : a ? clamp(a.traction * this.friction * (force ? 0.48 : 1), 0.21, 1.2) : 0.47
     const motion = a ? Math.min(8, a.acceleration.length() * 0.13 + a.velocity.length() * 0.2) : 0
-    this.slip = clamp(this.slip + dt * ((1 - this.grip) * motion - (i.hold ? 3 : 0.16)), 0, 1)
+    this.slip = clamp(
+      this.slip + dt * ((1 - this.grip) * motion * (1 - s.stats.slip / 100) - (i.hold ? 3 : 0.16)),
+      0,
+      1,
+    )
     if (!a || this.warm) this.slip = 0
     if (a && this.slip > 0.1) {
       if (i.hold) this.lessons[1] = true
@@ -141,7 +146,7 @@ export class CreatureHazards {
       this.iceBreak += dt
       if (this.iceBreak > 2.5) {
         s.damage(8, 'ENVIRONMENT_DAMAGE', true)
-        this.frost += dt * 5
+        this.frost += dt * 5 * (1 - s.stats.cold / 100)
       }
     } else this.iceBreak = 0
     if (!a && p.height < 0.2 && !this.warm) {
@@ -190,17 +195,22 @@ export class CreatureHazards {
     }
     const force = [0.43, 3, 6, 10][this.weather]
     const up = b.dragon && Math.hypot(p.position.x - 4, p.position.z - 39) < 6 && p.height < 29
-    this.wind.set(
-      Math.cos(t * 0.32) * force,
-      up ? 31 : b.dragon ? force * Math.sin(t * 1.6) : 0,
-      Math.sin(t * 0.32) * force,
-    )
+    this.wind
+      .set(
+        Math.cos(t * 0.32) * force,
+        up ? 31 : b.dragon ? force * Math.sin(t * 1.6) : 0,
+        Math.sin(t * 0.32) * force,
+      )
+      .multiplyScalar(1 - s.stats.wind / 100)
     if (!a && p.height > 0.05) {
       p.velocity.addScaledVector(this.wind, dt)
       if (b.mech) p.velocity.multiplyScalar(Math.exp(-this.weather * 0.1 * dt))
       if (up) p.velocity.y = Math.min(p.velocity.y, 16)
     } else if (a && !i.hold && this.weather > 1 && !a.rest)
-      s.balance = Math.max(0, s.balance - dt * this.weather * (a.owner.startsWith('Wing') ? 2 : 1))
+      s.balance = Math.max(
+        0,
+        s.balance - dt * (1 - s.stats.wind / 100) * this.weather * (a.owner.startsWith('Wing') ? 2 : 1),
+      )
     if (b.dragon) {
       for (const shot of b.h.c.shots)
         if (shot.remaining > 0) shot.direction.addScaledVector(this.wind, dt * 0.006).normalize()
@@ -254,10 +264,10 @@ export class CreatureHazards {
     const electric = b.dragon && ['bolt', 'cloud', 'scales'].includes(b.shape ?? '')
     const reduction = i.hold && p.climb.active ? 0.25 : p.climb.resting ? 0.62 : 1
     const amount = electric
-      ? 20 * (1 - b.lost * 0.18)
+      ? 20 * (1 - s.stats.electric / 100) * (1 - b.lost * 0.18)
       : x.a.damage * Math.min(b.divine ? 1.75 : 1.64, b.h.boss.attack * s.rules.damage * b.h.pressure.damage)
     s.damage(amount * reduction * b.ai.strength, 'TITAN_ATTACK_DAMAGE')
-    if (b.ice && !this.warm) this.frost = Math.min(100, this.frost + 16)
+    if (b.ice && !this.warm) this.frost = Math.min(100, this.frost + 16 * (1 - s.stats.cold / 100))
     if (p.climb.active) {
       s.adjustGrip(-7 * reduction)
       s.balance = Math.max(0, s.balance - (electric ? 30 : 28 * b.h.pressure.shock) * reduction)

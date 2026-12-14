@@ -2,6 +2,7 @@ import { config } from './GameConfig'
 const g = config.grip
 const limits = [0.75, 0.5, 0.25, 0.1, 0]
 export class GripSystem {
+  max: number = g.max
   value: number = g.max
   level = 0
   rate = 0
@@ -14,8 +15,8 @@ export class GripSystem {
   }
   change(amount: number) {
     const old = this.value
-    this.value = Math.max(0, Math.min(g.max, this.value + amount))
-    const f = this.value / g.max
+    this.value = Math.max(0, Math.min(this.max, this.value + amount))
+    const f = this.value / this.max
     while (this.level < limits.length && f <= limits[this.level]) this.level++
     while (this.level > 0 && f > limits[this.level - 1] + (this.level === 5 ? 0 : 0.018)) this.level--
     return this.value - old

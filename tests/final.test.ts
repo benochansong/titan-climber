@@ -262,8 +262,8 @@ test('old desert clear -> last two rewards and exactly one campaign bonus after 
   assert.equal(h.records.grant('2', god, sample, 49), undefined)
   assert.ok(h.records.data.campaign.date && h.records.data.campaign.escape)
   assert.equal(h.records.data.campaign.weapon, 'BLADE')
-  assert.equal(h.records.grant('3', god, sample, 49, 'HAMMER')?.reward[0], 15000)
-  assert.equal(h.records.data.wallet[0], 47623)
+  assert.equal(h.records.grant('3', god, sample, 49, 'HAMMER')?.reward[0], 9000)
+  assert.equal(h.records.data.wallet[0], 41623)
   assert.ok(!h.records.data.unlocked.includes(''))
 })
 

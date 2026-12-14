@@ -188,7 +188,7 @@ export class DestructionSystem {
   }
   scan() {
     const s = this.player.survival
-    if (this.cooldown > 0 || !s.health.value || !s.spendEnergy(scanner.cost)) return false
+    if (this.cooldown > 0 || !s.health.value || !s.spendEnergy(s.gear.energyCost(scanner.cost))) return false
     this.cooldown = scanner.cooldown
     this.scanTime = scanner.duration
     s.gearDelay = Math.max(s.gearDelay, 0.6)
@@ -197,7 +197,7 @@ export class DestructionSystem {
   inRange(z: Zone) {
     return (
       v.copy(z.center).applyMatrix4(z.part.matrixWorld).distanceToSquared(this.player.position) <=
-      scanner.range ** 2
+      (scanner.range * (this.player.survival.gear.has('m10') ? 1.25 : 1)) ** 2
     )
   }
   private available() {

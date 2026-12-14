@@ -1,3 +1,4 @@
+import { prepare } from './Preparation'
 import { Creature } from './Creature'
 import { Battlefield } from './Battlefield'
 import { BossField } from './BossField'
@@ -214,6 +215,7 @@ export class GameEngine {
       this.rig = undefined
       this.player.climb.detach()
       this.hunt.close()
+      this.hunt.records.fighting = false
       this.hunt.boss = this.combat.damage.boss = mission ? this.mission.selected : stone
       this.sound.theme = this.hunt.boss.model
       el('bossName').textContent = this.hunt.boss.name
@@ -277,6 +279,7 @@ export class GameEngine {
       }
       this.practice.start(Math.max(0, lesson - 8), this.view)
       if (mission) {
+        prepare(this)
         this.combat.equip(this.mission.weapon)
         this.hunt.begin(retry)
         if (this.mission.lesson) this.mission.train()
@@ -304,6 +307,8 @@ export class GameEngine {
     }
     this.hud.menu(mode, this.player)
     el('hunt').hidden = mode !== 'title'
+    el('basecamp').hidden = mode !== 'title'
+    if (mode === 'title') this.mission.workshop.home()
   }
   private footstep = (p: import('three').Vector3) => {
     this.world.burst(p)

@@ -7,6 +7,10 @@ const plate = 0xa9afb0,
   red = 0xb22116,
   ice = 0x8bffff
 export class PlayerModel {
+  private halo = new T.Mesh(
+    new T.TorusGeometry(0.42, 0.016, 5, 36),
+    new T.MeshBasicMaterial({ color: 0xffdc82, transparent: true, blending: T.AdditiveBlending }),
+  )
   root = new T.Group()
   torso = new T.Group()
   limbs: T.Group[] = []
@@ -14,6 +18,8 @@ export class PlayerModel {
   private time = 0
   constructor() {
     this.root.add(this.torso)
+    this.torso.add(this.halo)
+    this.halo.position.set(0, 0.37, 0.35)
     const a = new Sculpt()
     a.stone(cloth, [0, 0.26, 0], [0.51, 0.61, 0.32])
     a.stone(plate, [0, 0.37, 0], [0.57, 0.34, 0.38])
@@ -61,6 +67,7 @@ export class PlayerModel {
     }
   }
   reset() {
+    this.halo.visible = false
     this.time = 0
     for (const l of this.limbs) {
       l.quaternion.identity()
@@ -68,6 +75,8 @@ export class PlayerModel {
     }
   }
   pose(dt: number, p: PlayerController) {
+    this.halo.visible = p.survival.gear.build.pieces === 6
+    this.halo.material.opacity = 0.74 + 0.24 * Math.sin(this.time * 6)
     this.root.position.copy(p.position)
     const moving = p.climb.target,
       air = p.fsm.airborne || p.state === 'CLIMB_JUMP',

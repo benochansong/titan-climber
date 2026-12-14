@@ -175,7 +175,7 @@ test('Save migration, corruption, denied storage, repeated award, grade edges an
   assert.deepEqual(r.grant('1', stone, stats, 95)?.reward, [2000, 1, 10, 500])
   const reload = new HuntRecords(store)
   assert.equal(reload.grant('1', stone, stats, 95), undefined)
-  assert.deepEqual(reload.grant('2', stone, { ...stats, time: 250 }, 60)?.reward, [1100, 0, 10, 500])
+  assert.deepEqual(reload.grant('2', stone, { ...stats, time: 250 }, 60)?.reward, [660, 0, 7, 350])
   assert.deepEqual(reload.data.records['guardian-NORMAL'], { count: 2, grade: 'SSS', best: 95, fastest: 250 })
   reload.grant('3', stone, { ...stats, level: 'VETERAN' }, 80)
   assert.equal(reload.data.records['guardian-VETERAN'].count, 1)

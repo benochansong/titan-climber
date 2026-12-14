@@ -1,3 +1,4 @@
+import { starter, restore, award, levelOf, transact, type Action, type Run, type Growth } from './Progression'
 import type { Difficulty } from './SurvivalConfig'
 import { roster, type BossDefinition } from './BossConfig'
 import type { CombatSystem } from './CombatSystem'
@@ -40,7 +41,7 @@ export function capture(c: CombatSystem, h: Tally, time: number) {
     time,
     hp: p.health.value,
     level: s.difficulty,
-    items: s.rules.stock[0] - s.bag.stock[0],
+    items: s.rules.stock[0] + s.extraMed - s.bag.stock[0],
     dealt: h.damage,
     special: c.damage.titan.creature?.hazards.summary,
     armor: parts.filter((z) => z.armor).length,
@@ -82,7 +83,8 @@ const blankCampaign = () => ({
   falls: 0,
   retries: 0,
 })
-type Save = {
+export type Save = {
+  growth: Growth
   campaign: ReturnType<typeof blankCampaign>
   version: number
   records: Record<string, RecordEntry>
@@ -104,7 +106,8 @@ const ids = (v: unknown): string[] =>
 export function validate(raw: unknown): Save {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Partial<Save>
   const save: Save = {
-    version: 2,
+    version: 3,
+    growth: starter(),
     campaign: blankCampaign(),
     materials: {},
     totals: {},
@@ -156,15 +159,46 @@ export function validate(raw: unknown): Save {
   }
   for (const [k, v] of Object.entries(data.settings ?? {}))
     if (/^[a-z]+$/.test(k) && typeof v === 'string' && v.length < 30) save.settings[k] = v
+  for (const b of roster) {
+    const n = data.materials?.[b.id]
+    if (n !== undefined || save.first.includes(b.id))
+      save.materials[b.id] = n === undefined && data.version !== 3 ? 1 : Math.floor(positive(n))
+    const next = roster[b.index + 1]?.id
+    if (save.first.includes(b.id) && next && !save.unlocked.includes(next)) save.unlocked.push(next)
+  }
+  restore(save, data.growth)
   return save
 }
 type Backend = Pick<Storage, 'getItem' | 'setItem'>
 export class HuntRecords {
   data = validate(null)
   local = false
+  standard = false
+  fighting = false
+  snapshot?: Omit<Run, 'time' | 'score' | 'grade' | 'difficulty'>
+  private source: string | null = null
   private storage?: Backend
+  lab = false
+  saveLab() {
+    if (this.lab) this.write(validate(this.data))
+  }
   constructor(storage?: Backend) {
     try {
+      if (
+        import.meta.env?.DEV &&
+        typeof window !== 'undefined' &&
+        !storage &&
+        new URLSearchParams(window.location.search).get('lab') === '1'
+      ) {
+        const db = new Map<string, string>()
+        storage = {
+          getItem: (k) => db.get(k) ?? null,
+          setItem: (k, v) => {
+            db.set(k, v)
+          },
+        }
+        this.lab = true
+      }
       this.storage = storage ?? window.localStorage
       this.read()
     } catch {
@@ -174,7 +208,11 @@ export class HuntRecords {
   private read() {
     try {
       const raw = this.storage?.getItem(saveKey)
-      this.data = validate(raw ? JSON.parse(raw) : null)
+      this.source = raw ?? null
+      if (raw && !this.storage?.getItem(saveKey + '.pre12')) this.storage?.setItem(saveKey + '.pre12', raw)
+      const parsed = raw ? JSON.parse(raw) : null
+      this.data = validate(parsed)
+
       this.local = !!this.storage
     } catch {
       this.local = false
@@ -183,11 +221,32 @@ export class HuntRecords {
   private write(next: Save) {
     this.data = next
     try {
-      this.storage?.setItem(saveKey, JSON.stringify(next))
+      const raw = JSON.stringify(next)
+      this.storage?.setItem(saveKey, raw)
+      this.source = raw
       this.local = !!this.storage
     } catch {
       this.local = false
     }
+  }
+  trade(action: Action, id: string, arg = '') {
+    if (this.fighting) throw Error('전투 중에는 변경할 수 없습니다')
+    if (!this.storage || !this.local) throw Error('저장소 사용 불가 · 거래 취소')
+    if (this.storage.getItem(saveKey) !== this.source) {
+      this.read()
+      throw Error('다른 창에서 변경되었습니다. 다시 확인하세요')
+    }
+    const next = structuredClone(this.data)
+    const message = transact(next, action, id, arg)
+    const raw = JSON.stringify(next)
+    try {
+      this.storage.setItem(saveKey, raw)
+    } catch {
+      throw Error('저장 실패 · 거래 취소')
+    }
+    this.data = next
+    this.source = raw
+    return message
   }
   settings(settings: Save['settings']) {
     if (this.local) this.read()
@@ -229,8 +288,10 @@ export class HuntRecords {
       i === 1
         ? first
           ? n
-          : boss.repeatCore
-        : Math.round(n * multiplier[s.level] * (i === 0 ? rank(score).credit : 1)),
+          : ([0, 1, 1, 1, 2, 2, 3, 4][bossRush.indexOf(boss.id)] ?? boss.repeatCore)
+        : Math.round(
+            n * (first ? 1 : i === 0 ? 0.6 : 0.7) * multiplier[s.level] * (i === 0 ? rank(score).credit : 1),
+          ),
     )
     next.materials[boss.id] = (next.materials[boss.id] ?? 0) + 1
     const t = next.totals[key]
@@ -259,7 +320,20 @@ export class HuntRecords {
     }
     next.wallet = next.wallet.map((n, i) => n + reward[i])
     next.paid.push(id)
+    const mode = this.standard ? 'STANDARD' : 'OPEN'
+    const runKey = mode + '-' + key
+    const old = next.growth.runs[runKey]
+    if (this.snapshot) {
+      const entry = { ...this.snapshot, time: s.time, score, grade: rank(score).id, difficulty: s.level }
+      next.growth.runs[runKey] = {
+        fast: !old || s.time < old.fast.time ? entry : old.fast,
+        best: !old || score > old.best.score ? entry : old.best,
+      }
+    }
+    const from = levelOf(this.data.wallet[3]).level,
+      to = levelOf(next.wallet[3]).level
+    const added = award(next)
     this.write(next)
-    return { reward, record, first, unlocked, bonus }
+    return { reward, record, first, unlocked, bonus, from, to, added, mode }
   }
 }

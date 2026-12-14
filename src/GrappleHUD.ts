@@ -58,7 +58,7 @@ export class GrappleHUD {
       h.aim.range +
       ' M' +
       (h.anchor
-        ? '\nROPE ' + r.length.toFixed(1) + ' / ' + g.max + ' M   ·   ' + Math.round(r.load * 100) + '%'
+        ? '\nROPE ' + r.length.toFixed(1) + ' / ' + r.maximum + ' M   ·   ' + Math.round(r.load * 100) + '%'
         : '') +
       '\nF  ' +
       cd(h.cooldown) +

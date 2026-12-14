@@ -126,7 +126,7 @@ export class CombatSystem {
     this.noticeTime = 1
   }
   private gain(n: number) {
-    if (!this.drive) this.gauge = Math.min(100, this.gauge + n)
+    if (!this.drive) this.gauge = Math.min(100, this.gauge + n * (1 + this.p.survival.stats.gauge / 100))
   }
   private grant(serial: number, perfect: boolean) {
     if (!serial || this.dodged === serial) return
@@ -206,6 +206,7 @@ export class CombatSystem {
     }
     this.interrupt()
     this.weapon = index
+    this.p.survival.gear.index = index
     this.switchTime = index === 3 ? 0.09 : 0.18
     this.emit('ON_EQUIP')
   }
@@ -250,7 +251,7 @@ export class CombatSystem {
     if (w.id === 'HAMMER' && this.air && p.velocity.y > 0) return '낙하 중 사용 가능'
     const dive = w.id === 'SPEAR' && this.air && !p.hook.connected
     if (dive && this.diveUsed) return '재부착 후 돌진 가능'
-    const cost = (charged || dive ? w.cost : w.energy) * this.rules.energy
+    const cost = s.gear.energyCost((charged || dive ? w.cost : w.energy) * this.rules.energy, 'combat')
     const reserve = this.air || c.active ? grapple.rescue * assists[this.ai.level].cost : 0
     if (cost && s.energy < cost + reserve) return s.energy >= cost ? '긴급 구조 에너지 보존' : 'LOW ENERGY'
     return ''
@@ -293,12 +294,14 @@ export class CombatSystem {
       return
     }
     const diving = technique === 'THUNDER_DIVE'
-    this.spent = (charged || diving ? w.cost : w.energy) * this.rules.energy
+    this.spent = s.gear.energyCost((charged || diving ? w.cost : w.energy) * this.rules.energy, 'combat')
     if (this.spent) {
       if (!s.spendEnergy(this.spent)) return
       s.gearDelay = Math.max(0.55, s.gearDelay)
     }
-    this.gripSpent = p.climb.active ? w.grip * this.rules.grip * (s.oneHand ? 1.35 : 1) : 0
+    this.gripSpent = p.climb.active
+      ? w.grip * this.rules.grip * (1 - s.stats.slash / 100) * (s.oneHand ? 1.35 : 1)
+      : 0
     if (this.gripSpent) {
       const before = p.grip.value
       s.adjustGrip(-this.gripSpent)
@@ -308,19 +311,20 @@ export class CombatSystem {
     const strike: Strike = {
       serial: ++this.serial,
       weapon: w.id,
+      build: s.gear.build,
       technique,
       stage: this.chain,
       charged,
       aim: this.precision,
       boost: !!this.drive,
       counter: this.counter ? this.bonus : 1,
-      base: charged ? w.charged : w.base,
+      base: (charged ? w.charged : w.base) * (1 + s.stats.attack / 100),
       combo: w.combo[this.chain - 1],
       penetration: w.breakScale,
       scale: this.rules.damage,
     }
     this.counter = 0
-    this.cooldown[this.weapon] = w.interval
+    this.cooldown[this.weapon] = w.interval / (1 + s.stats.speed / 100)
     this.link = w.interval + this.rules.link
     this.aim()
     if (technique === 'METEOR_HAMMER') this.facing.set(0, -1, 0)
@@ -376,7 +380,7 @@ export class CombatSystem {
     this.dangerCheck()
     if (!this.air) this.diveUsed = false
     if (i.special && !this.drive && this.gauge >= 100 && s.health.value) {
-      this.drive = 8
+      this.drive = 8 + s.stats.duration
       this.gauge = 0
       s.overdrive = true
       this.emit('ON_OVERDRIVE_START')
@@ -411,7 +415,7 @@ export class CombatSystem {
         this.interrupt()
         this.tell('충전 중단')
       } else {
-        this.chargeTime = Math.min(this.w.charge, this.chargeTime + step)
+        this.chargeTime = Math.min(this.w.charge, this.chargeTime + step / (1 - s.stats.haste / 100))
         if (i.released || !i.attacking) {
           const full = this.progress === 1
           this.charging = false
@@ -534,7 +538,11 @@ export class CombatSystem {
   }
 
   private hit(s: Strike, h: Impact, d: Vector3, v: Vector3, dt: number, falloff = 1) {
-    const hit = this.damage.resolve(s, h, d, v, dt, this.ai.combat.exposed, falloff)
+    const gear = this.p.survival.gear
+    const shatter = s.charged && s.build?.active.includes('earth') && !gear.timers.has('earth')
+    const hit = this.damage.resolve(s, h, d, v, dt, this.ai.combat.exposed, falloff * (shatter ? 1.35 : 1))
+    if (hit && shatter) gear.trigger('earth', 6)
+    if (hit?.crit && hit.weak < 2) this.emit('ON_CRITICAL_HIT', hit)
     if (!hit) return false
     const weak = hit.exposed,
       heavy = hit.damage >= 58,
@@ -626,6 +634,12 @@ export class CombatSystem {
     a.hit = this.hit(s, hit, dir, velocity, dt)
     if (!a.hit) return
     if (s.technique === 'METEOR_HAMMER' && p.velocity.y < 0) p.velocity.y *= 0.67
+    if (s.charged && s.build?.active.includes('fire') && p.survival.gear.trigger('fire', 6)) {
+      const center = hit.point.clone().addScaledVector(hit.normal, 0.12)
+      this.emit('ON_BOMB_EXPLODED')
+      const burst = { ...s, burst: true }
+      for (const other of this.damage.nearby(center, 4)) this.hit(burst, other, dir, velocity, dt, 0.45)
+    }
     if (s.charged && w.id === 'HAMMER') {
       const center = hit.point.clone().addScaledVector(hit.normal, 0.12)
       for (const other of this.damage.nearby(center, 3.5)) this.hit(s, other, dir, velocity, dt, 0.45)
@@ -697,7 +711,7 @@ export class CombatSystem {
     if (!p.health.value) return
     this.tickAim -= dt
     if (this.tickAim <= 0) {
-      this.tickAim = 0.08
+      this.tickAim = 0.08 / (1 + p.survival.stats.accuracy / 100)
       const ray = p.hook.aim
       const h = this.damage.cast(ray.origin, ray.direction, 70)
       this.target = h ? this.damage.zone(h).id : ''
@@ -716,13 +730,13 @@ export class CombatSystem {
             shot.speed = a.w.speed * (p.field?.wet ? 0.7 : 1)
             shot.remaining = a.w.range * (p.field?.wet ? 0.8 : 1)
             shot.strike = a.strike
-            this.recoil = 0.095
+            this.recoil = 0.095 / (1 + p.survival.stats.accuracy / 100)
             if (p.hook.connected) p.velocity.addScaledVector(a.dir, a.w.id === 'RIFLE' ? -0.47 : -0.16)
           }
         } else if (!a.w.speed) this.melee(a, dt)
       }
       this.oldOrigin.copy(this.origin)
-      const end = a.w.id === 'SPEAR' ? 0.89 : a.w.interval
+      const end = (a.w.id === 'SPEAR' ? 0.89 : a.w.interval) / (1 + p.survival.stats.speed / 100)
       if (a.elapsed >= end) {
         if (!a.hit && !a.fired) {
           this.emit('ON_ATTACK_MISS')

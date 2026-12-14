@@ -1,3 +1,4 @@
+import { Loadout, type Growth } from './Progression'
 import { MathUtils, Vector3 } from 'three'
 import type { ClimbingSystem } from './ClimbingSystem'
 import type { Controls } from './InputManager'
@@ -15,6 +16,17 @@ const g = config.grip,
   r = s.crisis
 type Risk = 'STABLE' | 'UNSTABLE' | 'SLIPPING' | 'ONE_HAND_HANG' | 'CRITICAL_HANG' | 'RECOVERING'
 export class SurvivalSystem {
+  extraMed = 0
+  readonly gear = new Loadout()
+  get stats() {
+    return this.gear.stats
+  }
+  deploy(g: Growth, level: number, weapon: number) {
+    this.gear.configure(g, level, weapon)
+    this.health.value = this.stats.hp
+    this.grip.value = this.grip.max = this.stats.grip
+    this.energy = this.stats.energy
+  }
   readonly events = new SurvivalEvents()
   readonly health = new HealthSystem()
   readonly grip = new GripSystem()
@@ -66,6 +78,7 @@ export class SurvivalSystem {
   }
   get speed() {
     return (
+      (1 + this.stats.climb / 100) *
       this.environmentSpeed *
       this.combatSpeed *
       (this.resistance.held ? 0.36 : 1) *
@@ -86,10 +99,18 @@ export class SurvivalSystem {
     this.fatigue = MathUtils.clamp(this.fatigue + n, 0, s.fatigue)
   }
   private stabilize(n: number) {
-    this.balance = MathUtils.clamp(this.balance + (this.overdrive && n < 0 ? n * 0.8 : n), 0, s.balance)
+    this.balance = MathUtils.clamp(
+      this.balance +
+        n *
+          (n < 0 ? (1 - this.stats.shock / 100) * (this.overdrive ? 0.8 : 1) : 1 + this.stats.balance / 100),
+      0,
+      s.balance,
+    )
   }
   adjustGrip(n: number) {
-    const delta = this.grip.change(this.overdrive && n < 0 ? n * 0.75 : n)
+    const delta = this.grip.change(
+      n * (n < 0 ? Math.max(0.4, (1 - this.stats.hold / 100) * (this.overdrive ? 0.75 : 1)) : 1),
+    )
     if (delta < 0) this.score.spent -= delta
     else this.score.restored += delta
     if (!this.grip.value && !this.wasEmpty) this.events.emit('ON_GRIP_FAILURE')
@@ -97,7 +118,7 @@ export class SurvivalSystem {
   }
   private rate(dt: number, amount: number) {
     this.grip.rate = amount
-    this.adjustGrip(dt * amount)
+    this.adjustGrip(dt * amount * (amount > 0 ? 1 + this.stats.regen / 100 : 1))
   }
   spendEnergy(n: number) {
     if (n <= 0 || n > this.energy) return false
@@ -105,7 +126,23 @@ export class SurvivalSystem {
     return true
   }
   damage(amount: number, cause: Damage, ongoing = false) {
-    const taken = this.health.hit(amount, cause, ongoing)
+    const a = this.stats
+    const resist =
+      cause === 'FALL_DAMAGE'
+        ? a.fall
+        : cause === 'ELECTRIC_DAMAGE'
+          ? a.electric
+          : cause === 'IMPACT_DAMAGE' || cause === 'TITAN_SHAKE_DAMAGE'
+            ? a.impact
+            : cause === 'TITAN_ATTACK_DAMAGE' || cause === 'CRUSH_DAMAGE'
+              ? a.armor
+              : 0
+    const taken = this.health.hit(amount * (1 - resist / 100), cause, ongoing, (n) => {
+      if (n >= 25 && this.gear.has('iron') && this.gear.trigger('shield', 18)) n *= 0.7
+      if (n >= this.health.value && a.second && amount < 999 && this.gear.trigger('second'))
+        return Math.max(0, this.health.value - 4 * a.second)
+      return n
+    })
     if (taken) {
       this.score.damage += taken
       if (cause !== 'TITAN_ATTACK_DAMAGE' && cause !== 'CRUSH_DAMAGE') this.stabilize(-taken * 0.65)
@@ -122,15 +159,15 @@ export class SurvivalSystem {
     if (ground) this.events.emit('ON_GROUND_IMPACT')
   }
   private applyItem(i: number) {
-    const n = items[i].amount
-    if (i === 0 && this.health.value < config.health.max)
-      this.health.value = Math.min(config.health.max, this.health.value + n)
-    else if (i === 1 && this.grip.value < g.max) this.adjustGrip(n)
+    const n = items[i].amount * (1 + this.stats.heal / 100)
+    if (i === 0 && this.health.value < this.stats.hp)
+      this.health.value = Math.min(this.stats.hp, this.health.value + n)
+    else if (i === 1 && this.grip.value < this.grip.max) this.adjustGrip(n)
     else if (i === 2) {
       this.stabilize(n)
       this.buff = s.stabilizerTime
-    } else if (i === 3 && this.energy < config.player.energy)
-      this.energy = Math.min(config.player.energy, this.energy + n)
+    } else if (i === 3 && this.energy < this.stats.energy)
+      this.energy = Math.min(this.stats.energy, this.energy + n)
     else return false
     this.boosted = i === 1
     this.score.used++
@@ -149,6 +186,7 @@ export class SurvivalSystem {
       posture *
       defense *
       this.rules.shock *
+      (1 - this.stats.shake / 100) *
       (this.buff > 0 ? 0.5 : 1)
     this.stabilize(-this.shock)
     if (this.wave.impulse) {
@@ -167,6 +205,7 @@ export class SurvivalSystem {
     this.score.seconds += dt
     this.score.peak = Math.max(height, this.score.peak)
     this.health.tick(dt)
+    this.gear.tick(dt)
     this.buff = Math.max(0, this.buff - dt)
     this.cooldown = Math.max(0, this.cooldown - dt)
     if (!this.wave.active) this.shock = 0
@@ -191,7 +230,10 @@ export class SurvivalSystem {
     this.bag.tick(dt, i.item, i.use, allowed, (n) => this.applyItem(n))
     this.gearDelay = Math.max(0, this.gearDelay - dt)
     if (!this.gearDelay && !air && (!c.active || this.resting)) {
-      this.energy = Math.min(config.player.energy, this.energy + s.energyRegen * dt)
+      this.energy = Math.min(
+        this.stats.energy,
+        this.energy + s.energyRegen * dt * (1 + this.stats.recharge / 100),
+      )
     }
     if (!c.active) {
       this.previousRest = this.resting = false
@@ -217,7 +259,12 @@ export class SurvivalSystem {
   }
   private crisisStep(dt: number, c: ClimbingSystem, i: Controls, p: Vector3) {
     const a = c.current ?? c.target!
-    const limit = this.rules.window
+    const limit = this.rules.window * (1 + this.stats.save / 100)
+    if (!this.grip.value && this.stats.last === 3 && this.gear.trigger('last')) {
+      this.adjustGrip(14)
+      this.stabilize(35)
+      this.setRisk('RECOVERING')
+    }
     this.elapsed += dt
     const low = this.grip.level >= 4
     const slipping =
@@ -314,14 +361,20 @@ export class SurvivalSystem {
       this.grip.multiplier =
         this.rules.drain * a.profile.cost * (1 + 0.28 * this.fatigueRatio + 0.024 * motion)
       const perfect = hold && this.resistance.result === 'PERFECT' && this.resistance.display > 0
-      this.rate(dt, -Math.min(g.cap, base * this.grip.multiplier * (perfect ? 0.62 : 1)))
+      this.rate(
+        dt,
+        -Math.min(
+          g.cap,
+          base * (this.oneHand ? 1 - this.stats.hand / 100 : 1) * this.grip.multiplier * (perfect ? 0.62 : 1),
+        ),
+      )
       const f = s.fatigueRates
       this.exert(dt * (this.oneHand ? f.crisis : rapid ? f.fast : hold ? f.hold : f.normal))
     }
     const stance = c.limbs.contacts[0].point.distanceTo(c.limbs.contacts[3].point)
     const stress =
       motion +
-      load * 12 +
+      load * (1 - this.stats.slip / 100) * 12 +
       Math.abs(c.normal.y) * 5 +
       (moving ? 2.4 : 0) +
       (this.oneHand ? 9 : 0) +

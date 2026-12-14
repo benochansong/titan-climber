@@ -1,3 +1,8 @@
+import { Workshop } from './Workshop'
+import { briefing } from './Preparation'
+import { catalog } from './Gear'
+import { equipped, shortage } from './Progression'
+import { costs } from './Gear'
 import { ending, master } from './Campaign'
 import { modes } from './MotionField'
 import { heatName } from './BossField'
@@ -31,6 +36,7 @@ const fields = [
 ]
 const pad = (n: number) => String(n).padStart(2, '0')
 export class HuntUI {
+  workshop: Workshop
   weapon = 0
   selected = stone
   lesson = 0
@@ -159,6 +165,7 @@ export class HuntUI {
     return this.g.hunt
   }
   constructor(private g: GameEngine) {
+    this.workshop = new Workshop(g)
     const saved = this.h.records.data.settings
     for (const key of fields) {
       const f = input(key),
@@ -178,6 +185,20 @@ export class HuntUI {
     this.panel.onclick = (e) => {
       const action = (e.target as Element).closest('button')?.dataset.action
       if (!action) return
+      if (action === 'standard' || action === 'open') {
+        this.h.records.standard = action === 'standard'
+        this.weapon = this.h.records.standard ? 0 : this.h.records.data.growth.kit.main
+        this.page('LOADOUT_SELECTION')
+        return
+      }
+      if (action.startsWith('camp-')) {
+        const state = this.h.state
+        this.workshop.open(Number(action.slice(5)), () => {
+          if (!this.h.records.standard) this.weapon = this.h.records.data.growth.kit.main
+          this.page(state)
+        })
+        return
+      }
       if (action === 'records') {
         const block = this.panel.querySelector('details.archive') as HTMLDetailsElement
         block.open = true
@@ -209,6 +230,7 @@ export class HuntUI {
       if (target && this.h.records.data.unlocked.includes(action)) {
         if (this.h.active) g.change('title')
         this.selected = target
+        this.weapon = this.h.records.standard ? 0 : this.h.records.data.growth.kit.main
         this.lesson = 0
         this.page('LOADOUT_SELECTION')
       }
@@ -351,7 +373,9 @@ export class HuntUI {
               w.color.toString(16).padStart(6, '0') +
               '"><b>' +
               (this.weapon === i ? '◆ ' : '') +
-              w.name +
+              (h.records.standard
+                ? w.name
+                : catalog[equipped(data.growth, i)!.id].name + ' +' + equipped(data.growth, i)!.plus) +
               '</b><span>' +
               w.key +
               '　/　 ' +
@@ -360,6 +384,12 @@ export class HuntUI {
           )
           .join('') +
         '</div><p>G　코어 폭탄 ×3 기본 지급　 ·　 Tab　전투 중 장비 교체</p>'
+      content +=
+        '<div class="levels">' +
+        option('open', (h.records.standard ? '' : '◆ ') + 'OPEN BUILD') +
+        option('standard', (h.records.standard ? '◆ ' : '') + 'STANDARD') +
+        '</div>' +
+        briefing(this.g)
       nav = option('brief', 'MISSION BRIEFING') + option('select', 'BACK')
     } else if (state === 'MISSION_BRIEFING') {
       content =
@@ -491,6 +521,47 @@ export class HuntUI {
         option('lessons', 'TRAINING MODE') +
         home
     }
+    if (state === 'MISSION_BRIEFING') content += briefing(this.g)
+    if (state === 'RESULT_SCREEN' || state === 'REWARD_SCREEN' || state === 'GAME_OVER')
+      h.records.fighting = false
+    if (
+      state === 'LOADOUT_SELECTION' ||
+      state === 'MISSION_BRIEFING' ||
+      state === 'RESULT_SCREEN' ||
+      state === 'REWARD_SCREEN'
+    ) {
+      nav +=
+        option('camp-0', 'EQUIPMENT · 강화') +
+        option('camp-3', 'TITAN FORGE') +
+        option('camp-4', 'SKILL TREE')
+      const receipt = h.receipt
+      if (receipt && r) {
+        const x = equipped(data.growth, data.growth.kit.main)!
+        const can = x.plus < 10 && !shortage(data, costs[x.plus])
+        content +=
+          '<p class="levelUp">' +
+          receipt.mode +
+          '　 /　 LV ' +
+          receipt.from +
+          ' → ' +
+          receipt.to +
+          '　 ·　 SP +' +
+          (receipt.to - receipt.from) +
+          '　 ·　 EXP +' +
+          receipt.reward[3] +
+          (receipt.first
+            ? '　 ·　 신규 제작 ' +
+              Object.values(catalog)
+                .filter((d) => d.boss === profile.index)
+                .map((d) => d.name)
+                .join(' / ')
+            : '') +
+          '　' +
+          receipt.added.join(' · ') +
+          (can ? '　 ·　 강화 가능 ' + catalog[x.id].name : '') +
+          '</p>'
+      }
+    }
     this.panel.innerHTML =
       '<div class="sheet">' +
       content +
@@ -508,6 +579,11 @@ export class HuntUI {
   finish() {
     const state = this.h.state
     this.g.change('dead')
+    const receipt = this.h.receipt
+    if (receipt && receipt.to > receipt.from) {
+      this.g.sound.play()
+      this.g.sound.fanfare(receipt.to === 50)
+    }
     this.page(state)
   }
   update(dt: number) {
@@ -1014,7 +1090,7 @@ export class HuntUI {
       console.table(mock.grant('preview', h.boss, s, 95))
     })
     btn('기록 초기화', () => {
-      if (confirm('보스 기록과 보상을 모두 초기화할까요?')) h.records.clear()
+      if (h.records.lab && confirm('LAB 데이터 전체 초기화')) h.records.clear()
     })
     el('tools').prepend(box)
   }

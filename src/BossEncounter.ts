@@ -151,6 +151,7 @@ export class BossEncounterSystem {
     this.age = 0
   }
   close() {
+    this.records.fighting = false
     this.id = ''
     this.phase = this.time = this.age = this.calm = this.anger = this.lastMiss = 0
     this.tainted = this.escaped = false
@@ -163,6 +164,7 @@ export class BossEncounterSystem {
   }
   begin(retry = false) {
     this.close()
+    this.records.fighting = true
     this.id = globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random()
     if (retry) this.tally.retries++
     if (retry) {

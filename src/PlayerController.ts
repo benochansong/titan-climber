@@ -77,6 +77,8 @@ export class PlayerController {
     this.fsm.enter('IDLE')
     this.fsm.duration = 0
     this.survival.reset()
+    this.hook.aim.range = 40
+    this.hook.rope.maximum = 45
     this.hook.reset()
     this.climb.detach()
     this.model.reset()
@@ -124,7 +126,7 @@ export class PlayerController {
         a &&
         (!aerial ||
           (s.cooldown <= 0 &&
-            s.fallTime < survival.crisis.airTime * s.rules.window &&
+            s.fallTime < survival.crisis.airTime * s.rules.window * (1 + s.stats.save / 100) &&
             this.grip.value > config.grip.save &&
             a.velocity.length() < survival.crisis.recoverySpeed))
       ) {
@@ -186,8 +188,10 @@ export class PlayerController {
         this.state === 'LANDING' &&
         fsm.duration < (s.lastImpact > config.health.safeSpeed ? survival.landingStun : 0.16)
       const speed =
-        stunned || s.bag.remaining ? 0 : (input.run ? c.run : c.walk) * s.environmentSpeed * s.combatSpeed
-      const k = 1 - Math.exp(-dt * (fsm.airborne ? 1.3 : c.response))
+        stunned || s.bag.remaining
+          ? 0
+          : (input.run ? c.run : c.walk) * (1 + s.stats.move / 100) * s.environmentSpeed * s.combatSpeed
+      const k = 1 - Math.exp(-dt * (fsm.airborne ? 1.3 * (1 + s.stats.air / 100) : c.response))
       v.x += (dir.x * speed - v.x) * k
       v.z += (dir.z * speed - v.z) * k
       if (dir.lengthSq()) this.rotation.setFromAxisAngle(up, Math.atan2(-dir.x, -dir.z))

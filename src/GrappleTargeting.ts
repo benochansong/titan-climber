@@ -24,7 +24,11 @@ export class GrappleTargeting {
   }
   find(p: PlayerController, rescue: boolean, aiming: boolean) {
     const tuning = assists[p.survival.difficulty]
-    const limit = Math.cos(rescue ? tuning.rescue : this.visibility * tuning.angle * (aiming ? 0.7 : 1))
+    const limit = Math.cos(
+      rescue
+        ? tuning.rescue * (1 + p.survival.stats.rescue * 0.06)
+        : this.visibility * tuning.angle * (aiming ? 0.7 : 1),
+    )
     this.reset()
     this.shortlist.length = 0
     this.ranks.fill(Infinity)

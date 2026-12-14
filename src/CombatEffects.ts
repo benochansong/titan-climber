@@ -97,7 +97,8 @@ export class CombatEffects {
               : (weapons.find((w) => w.id === h.weapon)?.color ?? 0xff6e37),
         )
         pulse.userData.life = 0.33
-        pulse.userData.size = h.weapon === 'BOMB' ? 4 : h.damage >= 55 ? 2 : 1
+        pulse.userData.size =
+          h.weapon === 'BOMB' || (h.charged && h.build?.active.includes('fire')) ? 4 : h.damage >= 55 ? 2 : 1
         if (h.exposed)
           for (const core of c.ai.titan.weakPoints)
             if (core.parent?.name === h.partId) core.scale.multiplyScalar(1.55)

@@ -87,6 +87,8 @@ export class HUDManager {
       bag = s.bag
     const values = [p.health.value, p.grip.value, p.energy, s.balance]
     this.bars.forEach(({ bar, text }, i) => {
+      const max = Math.ceil([s.stats.hp, s.stats.grip, s.stats.energy, 100][i])
+      if (bar.max !== max) bar.max = max
       const v = Math.ceil(values[i])
       if (bar.value !== v || !text.textContent) {
         bar.value = v
