@@ -1,5 +1,12 @@
 // Korean source phrases are stable keys shared by menus, encounter data and captions.
 export const english: Record<string, string> = {
+  '진행 기록 내보내기': 'Export progress',
+  '백업에서 복원': 'Restore backup',
+  '현재 세션의 진행 기록을 내보냈습니다.': 'Current session exported.',
+  '메인 메뉴에서만 기록을 관리할 수 있습니다.': 'Manage saves from the main menu.',
+  '복원을 취소했습니다.': 'Restore canceled.',
+  '복원 실패 · 파일 형식, 저장 공간과 다른 창의 변경 사항을 확인하세요.':
+    'Restore failed. Check the file format, storage space and changes in other tabs.',
   '거인의 정복자': 'Titan Conqueror',
   '보스 사냥　›': 'Boss selection ›',
   '게임 시작': 'Start game',

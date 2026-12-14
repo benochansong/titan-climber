@@ -1,4 +1,5 @@
 import { localize } from './Localization'
+import { addSavePanel } from './SavePanel'
 import { levels } from './AudioMixer'
 import { bindings, codes, keyName, normalize, valid } from './Bindings'
 import { el } from './HUDManager'
@@ -158,6 +159,7 @@ export class Settings {
       }
     })
     this.fields = [...d.querySelectorAll<HTMLInputElement>('input,select')]
+    addSavePanel(g, panes[Object.keys(pages).indexOf('GAMEPLAY')])
     this.defaults = this.read()
     const saved = g.hunt.records.data.settings
     for (const k of this.extra) {

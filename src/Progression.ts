@@ -151,7 +151,8 @@ export function restore(s: Save, v?: Growth) {
     g.resets = count(v.resets)
     g.stock = g.stock.map((_, i) => count(v.stock?.[i]))
     for (const x of Array.isArray(v.items) ? v.items : []) {
-      if (!x || typeof x.id !== 'string' || !catalog[x.id] || catalog[x.id].slot === 8) continue
+      if (!x || typeof x.id !== 'string' || !Object.hasOwn(catalog, x.id) || catalog[x.id].slot === 8)
+        continue
       let a = g.items.find((y) => y.uid === x.uid)
       if (a) {
         if (x.id !== a.id) continue
@@ -189,8 +190,20 @@ export function restore(s: Save, v?: Growth) {
             Number.isFinite(x.time) &&
             x.time > 0 &&
             Number.isFinite(x.score) &&
+            x.score >= 0 &&
+            x.score <= 100 &&
+            Number.isInteger(x.level) &&
+            x.level >= 1 &&
+            x.level <= 50 &&
+            [x.weapon, x.preset, x.grade, x.difficulty].every(
+              (v) => typeof v === 'string' && v.length <= 50,
+            ) &&
             Array.isArray(x.equipment) &&
-            Array.isArray(x.skills),
+            x.equipment.length <= 13 &&
+            x.equipment.every((v) => typeof v === 'string' && v.length <= 120) &&
+            Array.isArray(x.skills) &&
+            x.skills.length <= 20 &&
+            x.skills.every((v) => Number.isInteger(v) && v >= 0 && v <= 3),
         )
       )
         g.runs[id] = r

@@ -46,6 +46,7 @@ dialog nav {
   margin: 10px 0 16px;
 }
 dialog nav button,
+dialog #saveTools button,
 dialog #remap button,
 dialog #resetsettings,
 dialog #close {
@@ -73,6 +74,16 @@ dialog button:hover {
 }
 dialog #close {
   float: right;
+}
+#saveTools {
+  margin-top: 12px;
+}
+#saveTools button + button {
+  margin-left: 6px;
+}
+#saveTools p {
+  color: var(--gold);
+  font-size: 14px;
 }
 dialog > div {
   padding: 0 0 15px;

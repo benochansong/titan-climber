@@ -171,6 +171,36 @@ export function validate(raw: unknown): Save {
   return save
 }
 type Backend = Pick<Storage, 'getItem' | 'setItem'>
+const format = 'TITAN CLIMBER / 3'
+const dictionary = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value)
+function decode(raw: string | null) {
+  if (raw === null) return validate(null)
+  const value = JSON.parse(raw)
+  if (
+    !dictionary(value) ||
+    !['version', 'records', 'wallet', 'first', 'unlocked', 'growth', 'settings'].some((k) =>
+      Object.hasOwn(value, k),
+    ) ||
+    ('version' in value && (!Number.isInteger(value.version) || value.version < 0 || value.version > 3)) ||
+    ['records', 'totals', 'materials', 'campaign', 'growth', 'settings'].some(
+      (k) => k in value && !dictionary(value[k]),
+    ) ||
+    ['first', 'unlocked', 'paid', 'wallet'].some((k) => k in value && !Array.isArray(value[k])) ||
+    value.wallet?.some((n: unknown) => !Number.isSafeInteger(n) || (n as number) < 0)
+  )
+    throw Error('Invalid save')
+  return validate(value)
+}
+export function parseBackup(text: string) {
+  if (text.length > 5_000_000) throw Error('Invalid size')
+  const file = JSON.parse(text)
+  if (file?.format !== format || file.data?.version !== 3) throw Error('Invalid format')
+  const raw = JSON.stringify(file.data)
+  const data = decode(raw)
+  // Only accept a complete export that survives validation without any repairs.
+  if (JSON.stringify(data) !== raw) throw Error('Invalid data')
+  return data
+}
 export class HuntRecords {
   data = validate(null)
   local = false
@@ -208,12 +238,12 @@ export class HuntRecords {
   }
   private read() {
     try {
-      const raw = this.storage?.getItem(saveKey)
-      this.source = raw ?? null
-      if (raw && !this.storage?.getItem(saveKey + '.pre12')) this.storage?.setItem(saveKey + '.pre12', raw)
-      const parsed = raw ? JSON.parse(raw) : null
-      this.data = validate(parsed)
-
+      const raw = this.storage?.getItem(saveKey) ?? null
+      if (this.local && this.source === raw) return
+      this.source = raw
+      this.data = decode(raw)
+      if (raw && JSON.parse(raw).version !== 3 && !this.storage?.getItem(saveKey + '.pre12'))
+        this.storage?.setItem(saveKey + '.pre12', raw)
       this.local = !!this.storage
     } catch {
       this.local = false
@@ -221,7 +251,9 @@ export class HuntRecords {
   }
   private write(next: Save) {
     this.data = next
+    if (!this.local || !this.storage) return
     try {
+      if (this.storage.getItem(saveKey) !== this.source) throw Error('Changed save')
       const raw = JSON.stringify(next)
       this.storage?.setItem(saveKey, raw)
       this.source = raw
@@ -229,6 +261,23 @@ export class HuntRecords {
     } catch {
       this.local = false
     }
+  }
+  backup() {
+    return JSON.stringify({ format, data: validate(this.data) })
+  }
+  importBackup(text: string, approve: (data: Save) => boolean) {
+    const db = this.storage
+    if (!db || this.fighting || this.lab) throw Error('Unavailable')
+    const next = parseBackup(text)
+    if (!approve(next)) return false
+    if (db.getItem(saveKey) !== this.source) throw Error('Changed save')
+    if (this.source !== null) db.setItem(saveKey + '.before-import', this.source)
+    const raw = JSON.stringify(next)
+    db.setItem(saveKey, raw)
+    this.source = raw
+    this.data = next
+    this.local = true
+    return true
   }
   trade(action: Action, id: string, arg = '') {
     if (this.fighting) throw Error('전투 중에는 변경할 수 없습니다')
@@ -267,6 +316,8 @@ export class HuntRecords {
     if (this.local) this.read()
     if (
       !id ||
+      id.length > 100 ||
+      !levels.includes(s.level) ||
       !this.data.unlocked.includes(boss.id) ||
       this.data.paid.includes(id) ||
       !s.broken.includes('Final') ||
