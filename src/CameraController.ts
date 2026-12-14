@@ -135,7 +135,9 @@ export class CameraController {
         this.camera.fov) *
       (1 - Math.exp(-dt * 6))
     if (flight && !this.reduced && !input.aim)
-      this.camera.rotateZ(MathUtils.clamp(-p.velocity.x * 0.002, -0.045, 0.045) * this.dynamic)
+      this.camera.rotateZ(
+        MathUtils.clamp(-p.velocity.x * 0.002, -0.045, 0.045) * this.dynamic * this.rollScale,
+      )
     this.camera.updateProjectionMatrix()
     h.aim.origin.copy(this.camera.position)
     this.camera.getWorldDirection(h.aim.direction)

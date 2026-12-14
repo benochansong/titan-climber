@@ -62,6 +62,7 @@ export async function creatures(page, shot) {
       g.hookHUD.update(g.player, g.view)
       g.mission.update(0.016)
       g.beast.arena.draw(g.view.camera, 'HIGH')
+      g.visual.draw(1 / 60)
       g.renderer.render(g.world.scene, g.view.camera)
     })
     await shot(name)
@@ -117,6 +118,7 @@ export async function creatures(page, shot) {
           g.rope.update(0.016)
           g.mission.update(0.016)
           g.beast.arena.draw(g.view.camera, 'HIGH')
+          g.visual.draw(1 / 60)
           g.renderer.render(g.world.scene, g.view.camera)
           await new Promise(requestAnimationFrame)
         }
@@ -165,6 +167,7 @@ export async function creatures(page, shot) {
               g.hookHUD.update(g.player, g.view)
               g.mission.update(0.016)
               g.beast.arena.draw(g.view.camera, 'HIGH')
+              g.visual.draw(1 / 60)
               g.renderer.render(g.world.scene, g.view.camera)
               await new Promise(requestAnimationFrame)
             }

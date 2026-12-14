@@ -197,6 +197,10 @@ export class GameEngine {
     el('again').onclick = () => this.change('play', true, this.hunt.active, this.hunt.active)
     this.titan.showcase(true)
     this.visual = new VisualDirector(this)
+    document.querySelector('dialog')!.addEventListener('close', () => {
+      this.visual.apply()
+      this.mission.persist()
+    })
     this.player.model.root.visible = false
     this.view.intro()
     this.renderer.setAnimationLoop(this.frame)
@@ -207,7 +211,7 @@ export class GameEngine {
     if (mode === 'pause') this.hunt.pause()
     if (mode === 'play' && !restart) this.hunt.resume()
     if (mode === 'title' || restart) {
-      this.visual.clear()
+      this.visual.clear(!mission || this.mission.selected === stone)
       this.stage.reset()
       this.beast?.dispose()
       this.beast = undefined
@@ -297,7 +301,7 @@ export class GameEngine {
       this.visual.mount()
       this.visual.load = performance.now() - loaded
     }
-    this.combatFX.reduced = this.view.reduced
+    this.combatFX.reduced = this.rope.reduced = this.view.reduced
     this.ai.automatic = !this.practice.lesson && !(this.hunt.active && this.mission.lesson)
     this.player.hook.allowSlow = (el('slow') as HTMLInputElement).checked && !this.view.reduced
     this.view.dynamic = Number((el('dynamic') as HTMLInputElement).value)
@@ -378,6 +382,7 @@ export class GameEngine {
       this.combat.before(this.step, this.input)
       this.player.update(this.step, this.input, this.view.yaw)
       this.combat.after(this.step)
+      this.visual.land?.step(this.step)
       this.combatFX.update(this.step)
       this.fractureFX.update(this.step)
       if (this.combat.action?.strike.technique === 'THUNDER_DIVE') this.view.threat = 10

@@ -95,6 +95,9 @@ try {
             quality,
             load,
             fps,
+            worst: Math.max(...frames),
+            sampleMs: 36000 / fps,
+            pixels: [r.domElement.width, r.domElement.height],
             p95: frames.sort((a, b) => a - b)[34],
             calls: r.info.render.calls,
             tris: r.info.render.triangles,
@@ -117,16 +120,72 @@ try {
         g.mission.update(0.016)
         g.hud.update(g.player, g.ai)
         g.combatFX.update(0.016)
+        g.beast?.arena?.draw(g.view.camera, document.querySelector('#quality').value)
         g.visual?.draw(0.016)
+        if (g.beast?.divine && g.beast.end.field.decks[20].mesh.visible === false)
+          throw Error('Hidden upper deck')
         g.renderer.render(g.world.scene, g.view.camera)
         return [g.player.health.value, g.hunt.fighting]
       })
       assert.deepEqual(hp, [100, true])
       if (quality === 'HIGH') await shot('play-' + boss)
+      if (quality === 'HIGH') {
+        const structure = await p.evaluate(() => {
+          const g = game,
+            l = g.visual.land,
+            wall = l.structures[0]
+          const p = g.player,
+            delta = wall.root.position.clone().set(1, 0, 0)
+          if (l.structures.length !== 4) throw Error('Structure count')
+          const old = wall.anchors[0],
+            a = wall.anchors.at(-1)
+          wall.strike({ serial: 801, weapon: 'HAMMER' }, delta)
+          wall.strike({ serial: 802, weapon: 'HAMMER' }, delta)
+          for (let t = 0; t < 120; t++) l.step(1 / 120)
+          return [
+            wall.stage,
+            !old.active,
+            a.active,
+            p.collision.feet.includes(wall.ledge),
+            l.large,
+            a.terrain,
+          ]
+        })
+        assert.deepEqual(structure, [
+          'DESTROYED',
+          true,
+          true,
+          true,
+          3,
+          boss === 'frost' ? 'WARM PLATFORM' : boss === 'abyss' ? 'AIR POCKET PLATFORM' : 'RUIN',
+        ])
+      }
       await p.evaluate(() => game.change('title'))
     }
   }
+  await p.click('#help')
+  await p.locator('#quality').selectOption('MEDIUM')
+  await p.locator('summary').filter({ hasText: '그래픽 세부 설정' }).click()
+  await p.check('#autoquality')
+  await p.uncheck('#shadows')
+  await shot('options')
+  await p.click('#close')
+  await p.waitForFunction(() => game.hunt.records.data.settings.quality === 'MEDIUM')
+  await p.reload()
+  await p.waitForFunction(() => window.game?.renderer.info.render.calls)
+  assert.deepEqual(
+    await p.evaluate(() => [
+      document.querySelector('#quality').value,
+      document.querySelector('#autoquality').checked,
+      game.renderer.shadowMap.enabled,
+    ]),
+    ['MEDIUM', true, false],
+  )
+  await p.keyboard.press('F8')
+  await p.waitForFunction(() => document.querySelector('pre:not([hidden])')?.textContent.includes('P95'))
+  await shot('profile')
   assert.deepEqual(errors, [])
+  console.log('Graphics, restoration and metrics OK')
 } finally {
   await browser.close()
   await server.close()

@@ -166,10 +166,11 @@ export class PartDamage {
     if (['Chest', 'Head', 'Back'].includes(z.id)) return 'ARMORED_CORE'
     return z.armor ? 'ARMOR' : 'STONE'
   }
-  cast(origin: Vector3, dir: Vector3, range: number) {
+  cast(origin: Vector3, dir: Vector3, range: number, strike?: Strike) {
     const end = tmp.copy(dir).multiplyScalar(range).add(origin)
     const hit = this.collision.obstruction(origin, end, 0)
     if (!hit) return
+    if (strike) hit.object.userData.landmark?.strike(strike, dir)
     const part = hit.object.parent
     if (!(part instanceof TitanBodyPart) || !hit.face) return null
     return {

@@ -121,7 +121,7 @@ export class CombatSystem {
   private emit(e: CombatEvent, h?: Hit, s = h ?? this.action?.strike) {
     for (const fn of this.listeners) fn(e, h, s)
   }
-  private tell(msg: string) {
+  tell(msg: string) {
     this.notice = msg
     this.noticeTime = 1
   }
@@ -616,11 +616,11 @@ export class CombatSystem {
     const angle = w.id === 'SPEAR' ? 0 : (fraction - 0.5) * (s.stage === 2 ? -1 : 1) * this.rules.angle * 3
     dir.copy(a.dir).applyAxisAngle(up, angle)
     const travel = temp.subVectors(this.origin, this.oldOrigin).length()
-    let hit = this.damage.cast(this.origin, dir, w.range)
+    let hit = this.damage.cast(this.origin, dir, w.range, s)
     if (hit === undefined && s.technique === 'GROUND' && !s.aim && w.id !== 'SPEAR') {
       const bias = dir.clone()
       bias.y -= this.rules.angle
-      hit = this.damage.cast(this.origin, bias.normalize(), w.range)
+      hit = this.damage.cast(this.origin, bias.normalize(), w.range, s)
       if (hit) dir.copy(bias)
     }
     if (hit === undefined && travel > 0.03)
@@ -628,6 +628,7 @@ export class CombatSystem {
         this.oldOrigin,
         dir.clone().multiplyScalar(w.range).add(this.origin).sub(this.oldOrigin).normalize(),
         w.range + travel,
+        s,
       )
     if (!hit) return
     const velocity = p.climb.current?.velocity ?? p.velocity
@@ -654,7 +655,7 @@ export class CombatSystem {
           .addScaledVector(env.wet ? env.current : env.gravity.vector, dt / shot.speed)
           .normalize()
       const distance = Math.min(shot.remaining, shot.speed * dt)
-      const h = this.damage.cast(shot.pos, shot.direction, distance)
+      const h = this.damage.cast(shot.pos, shot.direction, distance, shot.strike)
       shot.remaining -= distance
       shot.pos.addScaledVector(shot.direction, distance)
       if (h !== undefined) shot.remaining = 0

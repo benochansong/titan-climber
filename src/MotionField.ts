@@ -27,8 +27,9 @@ export const oxygenConfig = {
   count: 3,
   cooldown: 10,
 }
+export const sea = { level: 100, ax: 0.48, az: 0.31, fx: 0.09, fz: 0.12, speed: 1.6 }
 export const waterLevel = (t: number, x: number, z: number) =>
-  100 + 0.48 * Math.sin(t * 1.6 + x * 0.09) + 0.31 * Math.sin(t + z * 0.12)
+  sea.level + sea.ax * Math.sin(t * sea.speed + x * sea.fx) + sea.az * Math.sin(t + z * sea.fz)
 export const modes = ['NORMAL', 'REDUCED', 'HIGH', 'SIDE', 'REVERSE', 'RADIAL', 'ZERO'] as const
 export type Gravity = (typeof modes)[number]
 type Field = {

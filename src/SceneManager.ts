@@ -49,6 +49,12 @@ export class SceneManager {
   }))
   private cursor = 0
   private matrix = new T.Matrix4()
+  private readonly groundDetail: T.BufferGeometry
+  private readonly paving: number
+  private readonly gravel: number
+  setGroundDetail(level: number) {
+    this.groundDetail.setDrawRange(0, level === 0 ? this.paving : level === 1 ? this.gravel : Infinity)
+  }
   readonly ruins: T.Mesh
   constructor() {
     const scene = this.scene,
@@ -91,6 +97,7 @@ export class SceneManager {
         const p: XYZ = [x * 3, -0.27 - rand() * 0.05, z * 3]
         land.stone(rand() > 0.45 ? 0x746d61 : 0x645e55, p, [3.23, 0.55, 3.23], [0, rand() * 0.08, 0], 0.04)
       }
+    this.paving = land.solidVertices
     for (let i = 0; i < 1800; i++) {
       const x = rand() * 76 - 38,
         z = rand() * 76 - 38,
@@ -102,6 +109,7 @@ export class SceneManager {
         [rand(), 0, rand()],
       )
     }
+    this.gravel = land.solidVertices
     for (let i = 0; i < 540; i++) {
       const x = rand() * 80 - 40,
         z = rand() * 80 - 40
@@ -115,6 +123,7 @@ export class SceneManager {
         )
     }
     const floor = land.bake(scene)
+    this.groundDetail = floor.geometry
     floor.castShadow = false
     for (const m of [floor, ground, dome]) m.userData.ancient = true
     for (let i = 0; i < 40; i++) {

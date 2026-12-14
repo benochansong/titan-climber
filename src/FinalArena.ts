@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { Sculpt, randomSource } from './art'
 import type { Creature } from './Creature'
-import { waterLevel } from './MotionField'
+import { sea } from './MotionField'
 
 export class FinalArena {
   grips = new T.InstancedMesh(new T.BoxGeometry(1.32, 0.24, 0.27), new T.MeshBasicMaterial(), 220)
   private axis = new T.Vector3(0, 0, 1)
   private tint = new T.Color()
+  private tide = { value: 0 }
   water?: T.Mesh<T.PlaneGeometry, T.MeshPhongMaterial>
   orbit = new T.Group()
   rupture = new T.Group()
@@ -36,7 +37,7 @@ export class FinalArena {
           color: 0x147594,
           emissive: 0x073146,
           shininess: 56,
-          flatShading: true,
+          flatShading: false,
           transparent: true,
           depthWrite: false,
           opacity: 0.61,
@@ -44,6 +45,24 @@ export class FinalArena {
         }),
       )
       this.water.material.onBeforeCompile = (shader) => {
+        // Analytic height + first derivatives use the same clock and constants as swimming.
+        shader.uniforms.tide = this.tide
+        shader.vertexShader =
+          'uniform float tide;\n' +
+          shader.vertexShader
+            .replace(
+              '#include <beginnormal_vertex>',
+              `
+ float wx=tide*${sea.speed}+position.x*${sea.fx};
+ float wz=tide+position.z*${sea.fz};
+ vec3 objectNormal=normalize(vec3(-${sea.ax * sea.fx}*cos(wx),1.,-${sea.az * sea.fz}*cos(wz)));
+ `,
+            )
+            .replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+ transformed.y+=${sea.ax}*sin(wx)+${sea.az}*sin(wz);`,
+            )
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -52,7 +71,7 @@ export class FinalArena {
       `,
         )
       }
-      this.water.position.y = 100
+      this.water.position.y = sea.level
       this.water.frustumCulled = false
       root.add(this.water)
       for (let j = 0; j < 7; j++) {
@@ -135,6 +154,10 @@ export class FinalArena {
       t = e.clock,
       x = b.ai.action,
       z = b.hazards
+    // Keep the upper decks out of the helmet shot. Their collision and active flags are gameplay-owned.
+    if (b.divine)
+      for (const d of f.decks)
+        if (d.home.y > 140) for (const child of d.group.children) child.visible = b.h.state !== 'BOSS_INTRO'
     this.grips.count = 0
     for (const a of b.t.anchors) {
       if (
@@ -163,9 +186,8 @@ export class FinalArena {
         .setHex(depth > 1 ? 0x0a466a : 0x537693)
         .lerp(this.vColor.setHex(0x070939), Math.min(1, depth / 95))
       fog.density = 0.006 + Math.min(0.037, depth * 0.0005) + e.dark * 0.015
-      const p = this.water.geometry.getAttribute('position')
-      for (let k = 0; k < p.count; k++) p.setY(k, waterLevel(t, p.getX(k), p.getZ(k)) - 100)
-      p.needsUpdate = true
+      this.tide.value = t
+      this.water.material.shininess = quality === 'ULTRA' ? 96 : quality === 'HIGH' ? 57 : 22
       this.orbit.position.set(42, 84, 31)
       if (f.vortex > 0) this.orbit.position.copy(z.center)
     } else {

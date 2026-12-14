@@ -125,6 +125,7 @@ function localOffset(m: Mesh, p: Vector3) {
 export class Debris {
   root = new Group()
   enabled = true
+  reserved?: (large: boolean) => number
   pool = new Map<string, Fragment>()
   onLand?: (p: Vector3) => void
   constructor(
@@ -139,10 +140,15 @@ export class Debris {
   spawn(z: Zone, d: Vector3, impulse: number) {
     const f = this.pool.get(z.id)
     if (!f || !this.enabled) return
-    const live = [...this.pool.values()].filter((k) => k.large === f.large && k.active)
-    if (live.length >= (f.large ? 20 : 40)) live.sort((a, b) => b.age - a.age)[0].clear()
+    this.reserve(f.large, (this.reserved?.(f.large) ?? 0) + 1)
     f.start(d, impulse)
     return f
+  }
+  reserve(large: boolean, n: number) {
+    const live = [...this.pool.values()]
+      .filter((k) => k.large === large && k.active)
+      .sort((a, b) => b.age - a.age)
+    while (live.length + n > (large ? 20 : 40) && live.length) live.shift()!.clear()
   }
   step(dt: number) {
     for (const f of this.pool.values()) if (f.active) f.step(dt, this.ai, this.onLand ?? noop)

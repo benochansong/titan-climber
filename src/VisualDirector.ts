@@ -1,3 +1,4 @@
+import { Breakables } from './Breakables'
 import { trim } from './EquipmentVisuals'
 import * as T from 'three'
 import { Relief, finish } from './SurfaceDetail'
@@ -33,12 +34,24 @@ export class Adaptive {
   }
 }
 export class VisualDirector {
+  land?: Breakables
   private relief?: Relief
   private untrim?: () => void
   private fill = new T.PointLight(0xffcb81, 0, 18)
   private sun: T.DirectionalLight
   private rim: T.DirectionalLight
   private anchor = new T.Vector3()
+  private rays = new T.Group()
+  private halo = new T.Mesh(
+    new T.RingGeometry(0.984, 1, 80),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  private memories = new T.Group()
   private frames: number[] = []
   private report?: HTMLElement
   private level = 2
@@ -109,19 +122,44 @@ export class VisualDirector {
         }
       })
     }
+    scene.add(this.halo, this.rays, this.memories)
+    for (let i = 0; i < 26; i++) {
+      const j = 2.4 * i,
+        len = 1 + rand() * 3
+      a.line(
+        i % 3 ? 0xffcd73 : 0xfffce4,
+        [0.38 * Math.cos(j), 0.38 * Math.sin(j), 0],
+        [len * Math.cos(j), len * Math.sin(j), -rand()],
+        0.022,
+      )
+    }
+    a.bake(this.rays)
+    for (const [i, c] of auras.entries()) {
+      const jewel = new T.Group()
+      a.add(new T.OctahedronGeometry(0.75), c, [0, 0, 0], [0, 0, 0], true)
+      a.ring(0xffdf94, [0, 0, 0], 1.42, 0.055, true)
+      a.bake(jewel)
+      this.memories.add(jewel)
+      jewel.rotation.z = i * 0.35
+    }
     this.mount()
   }
-  clear() {
+  clear(reuseGuardian = false) {
+    this.land?.dispose()
+    this.land = undefined
     this.untrim?.()
     this.untrim = undefined
+    // The guardian's base skeleton lives for the whole session, unlike temporary rigs.
+    if (reuseGuardian && this.id === 0) return
     this.relief?.dispose()
     this.relief = undefined
   }
   mount() {
     const g = this.g
     this.id = Math.max(0, registry.indexOf(g.hunt.boss))
-    this.relief = new Relief(g, this.id)
+    this.relief ??= new Relief(g, this.id)
     this.untrim = trim(g)
+    if (g.hunt.active && !g.mission.lesson) this.land = new Breakables(g, this.id)
     this.gate.visible = this.id === 0
     this.sun.color.setHex(sunColors[this.id])
     this.rim.color.setHex(this.id === 0 ? 0x9eddec : auras[this.id])
@@ -139,6 +177,7 @@ export class VisualDirector {
     const r = this.g.renderer,
       q = (this.level = Math.max(0, qualities.indexOf(input('quality').value))),
       n = this.adaptive.debt
+    this.g.world.setGroundDetail(n >= 5 ? 0 : q)
     const map = this.sun.shadow
     const pixels = Math.min(1.5, devicePixelRatio) * resolution[q] * (n >= 1 ? 0.82 : 1)
     if (r.getPixelRatio() !== pixels) r.setPixelRatio(pixels)
@@ -165,6 +204,9 @@ export class VisualDirector {
     const q = this.level,
       t = (this.elapsed += dt)
     this.relief?.draw(t, q)
+    this.land?.quality(q, n, value('motes'))
+    if (g.beast?.arena)
+      g.beast.arena.weatherStrength = value('weather') * value('motes') * (n >= 2 ? 0.45 : 1)
     const intro = h.state === 'BOSS_INTRO',
       ending = h.state === 'VICTORY',
       combat = h.fighting
@@ -189,6 +231,52 @@ export class VisualDirector {
           : this.id === 7
             ? 3.35 - 0.16 * h.phase
             : 3.35) * exposure
+    const finale = h.state === 'FINAL_STRIKE' || h.state === 'BOSS_DEFEATED'
+    const phase = h.state === 'PHASE_TRANSITION'
+    const shock = g.ai.action?.active && g.beast?.hazards
+    const impact = shock && shock.radius > 0 && g.ai.action!.activeTime >= 0.24
+    this.halo.visible = !!(finale || phase || impact) && !low
+    this.rays.visible = finale && !low
+    if (this.halo.visible) {
+      const pos = finale
+        ? h.strike?.point
+        : phase
+          ? (g.beast?.body.motion.position ?? g.titan.chest.motion.position)
+          : shock
+            ? shock.center
+            : undefined
+      this.halo.position.copy(pos ?? focus)
+      this.halo.quaternion.copy(g.view.camera.quaternion)
+      const u = finale
+        ? h.age + (h.state === 'BOSS_DEFEATED' ? 1 : 0)
+        : phase
+          ? h.age
+          : g.ai.action!.activeTime
+      this.halo.scale.setScalar(
+        impact && !phase && !finale && shock
+          ? shock.radius
+          : (0.8 + u * 9) * (phase && this.id === 7 ? 6 : 1),
+      )
+      this.halo.material.color.setHex(auras[this.id])
+      this.halo.material.opacity = value('flash') * Math.max(0, 1 - u * 0.58)
+      this.rays.position.copy(this.halo.position)
+      this.rays.quaternion.copy(this.halo.quaternion)
+      this.rays.scale.setScalar(Math.min(1, u * 5) * Math.max(0, 1 - u * 0.68) * 3 * value('flash'))
+    }
+    this.memories.visible = this.id === 7 && ending && h.age >= 14 && h.age < 30
+    if (this.memories.visible) {
+      const cam = g.view.camera
+      this.memories.quaternion.copy(cam.quaternion)
+      this.memories.position.set(0, 0, -54).applyQuaternion(cam.quaternion).add(cam.position)
+      for (const [i, m] of this.memories.children.entries()) {
+        const theta = (i * Math.PI) / 4 + (low ? 0 : h.age * 0.1)
+        m.position.set(24 * Math.cos(theta), 17 * Math.sin(theta), 0)
+        m.scale.setScalar((Math.floor(h.age - 14) === i ? 1.9 : 0.68) * Math.min(1, (30 - h.age) / 3))
+      }
+    }
+    if (ending) this.sun.color.setHex(sunColors[this.id]).lerp(this.rim.color, Math.min(1, h.age / 8))
+    if (phase)
+      this.fill.intensity += low ? 0 : 12 * Math.sin(Math.PI * Math.min(1, h.age / 1.8)) * value('flash')
     const wet = !!p.field?.submerged
     const attr = this.weather.geometry.getAttribute('position') as T.BufferAttribute
     this.weather.visible = !!h.active && value('weather') > 0
@@ -236,6 +324,8 @@ export class VisualDirector {
         if (o instanceof T.Mesh) meshes++
         if (o instanceof T.Light) lights++
       })
+      let large = this.land?.large ?? 0
+      for (const f of g.combat.destruction.debris.pool.values()) if (f.large && f.active) large++
       const a = [...this.frames].sort((a, b) => a - b),
         avg = a.reduce((n, v) => n + v, 0) / a.length
       this.report.textContent = [
@@ -260,6 +350,12 @@ export class VisualDirector {
           lights +
           ' · shadow ' +
           (r.shadowMap.enabled ? this.sun.shadow.mapSize.x : 0),
+        'Large ' +
+          large +
+          ' · Fragments ' +
+          (this.land?.count || 0) +
+          ' · broken ' +
+          (this.land?.structures.filter((o) => !o.hp).length || 0),
         'Geometry ' +
           r.info.memory.geometries +
           ' · tex ' +

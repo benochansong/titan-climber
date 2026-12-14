@@ -114,8 +114,20 @@ export class CombatEffects {
               : (weapons.find((w) => w.id === h.weapon)?.color ?? 0xff6e37),
         )
         pulse.userData.life = 0.33
+        pulse.userData.stretch =
+          h.weapon === 'BLADE' ? 2.78 : h.weapon === 'SPEAR' ? 0.42 : h.weapon === 'RIFLE' ? 0.79 : 1
+        pulse.rotation.z += h.stage % 2 ? 0.71 : -0.71
+        if (h.crit) pulse.material.color.setHex(0xfffae1)
         pulse.userData.size =
-          h.weapon === 'BOMB' || (h.charged && h.build?.active.includes('fire')) ? 4 : h.damage >= 55 ? 2 : 1
+          h.weapon === 'BOMB' || (h.charged && h.build?.active.includes('fire'))
+            ? 4
+            : h.crit || h.boost
+              ? 2.9
+              : h.damage >= 55 || h.weapon === 'HAMMER'
+                ? 2
+                : h.weapon === 'PISTOL'
+                  ? 0.63
+                  : 1
         if (h.exposed)
           for (const core of c.ai.titan.weakPoints)
             if (core.parent?.name === h.partId) core.scale.multiplyScalar(1.55)
@@ -211,6 +223,7 @@ export class CombatEffects {
       if (pulse.visible) {
         pulse.material.opacity = pulse.userData.life / 0.33
         pulse.scale.setScalar((1 - pulse.material.opacity) * pulse.userData.size + 0.08)
+        pulse.scale.x *= pulse.userData.stretch
       }
     }
   }

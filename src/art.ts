@@ -86,6 +86,9 @@ export class Sculpt {
     g.computeVertexNormals()
     this.add(g, c, p, rot, false, 0.35)
   }
+  get solidVertices() {
+    return this.solid.reduce((n, g) => n + g.attributes.position.count, 0)
+  }
   bake(parent: T.Object3D, material: T.Material = lit) {
     const merge = (arr: T.BufferGeometry[], mat: T.Material) => {
       const mesh = new T.Mesh(mergeGeometries(arr), mat)

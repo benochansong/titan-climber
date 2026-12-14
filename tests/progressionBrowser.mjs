@@ -150,6 +150,22 @@ try {
       g.hunt.fighting,
     ]
   })
+  await p.evaluate(() => {
+    const g = game,
+      cam = g.view.camera
+    g.visual.draw(1 / 60)
+    g.hud.update(g.player, g.ai)
+    g.combatHUD.update()
+    g.beast.arena.draw(cam, 'HIGH')
+    g.combatFX.update(1 / 60)
+    cam.position.copy(g.player.position)
+    cam.position.z += 2.2
+    cam.position.x += 0.83
+    cam.position.y += 0.34
+    cam.lookAt(g.player.position)
+    g.renderer.render(g.world.scene, cam)
+  })
+  await shot('divine13')
   console.log('divine', values)
   assert.deepEqual(values, [6, 184, 55, 38, 1, 'NIGHTMARE', true])
   await p.reload()

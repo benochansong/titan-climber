@@ -19,6 +19,8 @@ export class RopeRenderer {
   private segment = new T.Vector3()
   private sample = new T.Object3D()
   private upward = new T.Vector3(0, 1, 0)
+  reduced = false
+  private tint = new T.Color()
   private t = 0
   constructor(
     scene: T.Scene,
@@ -51,6 +53,8 @@ export class RopeRenderer {
     a.add(new T.OctahedronGeometry(0.14), 0xb3d3d8, [0, 0, 0])
     for (const s of [-1, 1])
       a.box(0x82ffff, [s * 0.119, 0, -0.08], [0.041, 0.038, 0.24], [0, -s * 0.5, 0], true)
+    for (let i = 0; i < 3; i++)
+      a.ring(0x84ffff, [0, 0, 0.045 + i * 0.072], 0.144 - 0.019 * i, 0.011, true, 12)
     a.bake(this.metal)
     glow(this.metal, [0, 0, -0.11], 0.92)
     this.rope.frustumCulled = false
@@ -98,8 +102,13 @@ export class RopeRenderer {
       this.sample.quaternion.setFromUnitVectors(this.upward, this.segment.normalize())
       this.sample.updateMatrix()
       this.rope.setMatrixAt(j - 1, this.sample.matrix)
+      const pulse = this.reduced
+        ? 0
+        : Math.pow(Math.max(0, Math.cos((t + this.t * (r.rate < 0 ? 1.5 : -1.5)) * 6.28)), 14)
+      this.rope.setColorAt(j - 1, this.tint.setRGB(0.6 + pulse, 0.7 + pulse, 0.79 + pulse))
       this.last.copy(this.point)
     }
+    if (this.rope.instanceColor) this.rope.instanceColor.needsUpdate = true
     this.rope.instanceMatrix.needsUpdate = true
   }
 }

@@ -268,6 +268,7 @@ export class CreatureArena {
   }
   private temp = new T.Matrix4()
   private clock = 0
+  weatherStrength = 1
   draw(camera: T.Camera, quality: string) {
     const b = this.b,
       h = b.hazards,
@@ -281,10 +282,10 @@ export class CreatureArena {
     this.fog.density = 0.005 + h.weather * (b.mech ? 0.0042 : 0.0019)
     this.finale?.draw(camera, this.fog, quality)
     this.snow.position.copy(camera.position)
-    const count = quality === 'LOW' ? 140 : quality === 'HIGH' ? 640 : 340
+    const count = quality === 'LOW' ? 140 : quality === 'MEDIUM' ? 340 : 640
     this.snow.geometry.setDrawRange(
       0,
-      Math.round(count * (b.ice ? 0.7 + h.weather * 0.1 : 0.2 + h.weather * 0.24)),
+      Math.round(count * this.weatherStrength * (b.ice ? 0.7 + h.weather * 0.1 : 0.2 + h.weather * 0.24)),
     )
     for (let j = 0; j < count * 3; j++) {
       const delta =

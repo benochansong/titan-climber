@@ -12,6 +12,7 @@ export async function finale(page, shot) {
       g.hookHUD.update(g.player, g.view)
       g.mission.update(0.016)
       g.beast.arena.draw(g.view.camera, 'HIGH')
+      g.visual.draw(1 / 60)
       g.renderer.render(g.world.scene, g.view.camera)
     })
     await shot(name)
@@ -69,6 +70,7 @@ export async function finale(page, shot) {
               g.hookHUD.update(g.player, g.view)
               g.mission.update(0.016)
               g.beast.arena.draw(g.view.camera, 'HIGH')
+              g.visual.draw(1 / 60)
               g.renderer.render(g.world.scene, g.view.camera)
               await new Promise(requestAnimationFrame)
             }
@@ -85,6 +87,7 @@ export async function finale(page, shot) {
         await page.evaluate(() => {
           const g = game
           g.change('title')
+          g.visual.draw(1 / 60)
           g.renderer.render(g.world.scene, g.view.camera)
           return [
             g.world.scene.children.length,

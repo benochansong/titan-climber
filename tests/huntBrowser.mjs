@@ -22,6 +22,7 @@ export async function huntBrowser(page, shot) {
         g.field?.draw()
         g.arena?.update(g.hunt.time, 1)
       }
+      g.visual.draw(1 / 60)
       g.renderer.render(g.world.scene, g.view.camera)
     })
     await shot(name)
@@ -87,6 +88,7 @@ export async function huntBrowser(page, shot) {
       g.advance(1 / 60)
       g.rope.update(0.016)
       g.mission.update(0.016)
+      g.visual.draw(1 / 60)
       g.renderer.render(g.world.scene, g.view.camera)
       await new Promise(requestAnimationFrame)
     }
@@ -208,6 +210,7 @@ export async function huntBrowser(page, shot) {
           const g = game,
             start = performance.now()
           for (let j = 0; j < 36; j++) {
+            g.visual.draw(1 / 60)
             g.renderer.render(g.world.scene, g.view.camera)
             await new Promise(requestAnimationFrame)
           }
@@ -248,6 +251,7 @@ export async function huntBrowser(page, shot) {
           g.rig.detail(g.view.camera)
           g.arena.update(g.hunt.age, 1 - g.titan.fall)
           g.mission.update(0.016)
+          g.visual.draw(1 / 60)
           g.renderer.render(g.world.scene, g.view.camera)
           await new Promise(requestAnimationFrame)
         }

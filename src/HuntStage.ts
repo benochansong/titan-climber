@@ -263,7 +263,7 @@ export class HuntStage {
           }
           if (b.divine) {
             const pull = view.reduced ? 1 : smooth(k, 0.07, 0.72)
-            cam.position.set(17 + 66 * pull, 3 + 91 * pull, 51 + 213 * pull)
+            cam.position.set(17 - 75 * pull, 3 + 91 * pull, 51 + 213 * pull)
             cam.lookAt(0, 9 + 104 * pull, 0)
           }
           if (b.legs.length && Math.floor(u * 6) !== Math.floor((u - dt) * 6) && k < 0.7)
@@ -376,11 +376,18 @@ export class HuntStage {
         if (this.g.beast?.end) {
           const sea = this.g.beast.ocean
           if (!sea && u > 10 && u < 14) {
-            cam.position.copy(p.position).add(this.target.set(3, 2, 4))
+            const turn = view.reduced ? 0 : (u - 10) * 0.31
+            cam.position
+              .copy(p.position)
+              .add(this.target.set(4 * Math.cos(turn), 1.25 + 0.16 * turn, 4 * Math.sin(turn) + 1.6))
             cam.lookAt(p.position)
           } else {
-            cam.position.set(Math.sin(u * 0.15) * 80, sea ? 116 : 41 + pull * 32, sea ? 89 : 156)
-            cam.lookAt(0, sea ? 94 : 21, 0)
+            cam.position.set(
+              Math.sin(view.reduced ? 0.5 : u * 0.15) * 80,
+              sea ? 116 : 57 + pull * 52,
+              sea ? 107 : 211 + pull * 41,
+            )
+            cam.lookAt(0, sea ? 94 : 37 + 42 * smooth(u, 14, 27), 0)
           }
         } else if (this.g.beast) {
           cam.position.copy(ai.position).add(this.target.set(38 + 20 * pull, 24, 39 + 18 * pull))
