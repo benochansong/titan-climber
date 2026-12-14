@@ -1,4 +1,5 @@
 import './workshop.css'
+import { sketch } from './EquipmentSketch'
 import { translate } from './Localization'
 import {
   catalog,
@@ -297,6 +298,7 @@ export class Workshop {
           ? '기본 지급'
           : '상점' + (d.gate !== undefined ? '　 /　 ' + registry[d.gate].name + ' 처치' : '')
     let out =
+      sketch(d, x?.plus ?? 0) +
       '<small>' +
       slots[d.slot] +
       '　 /　 ' +

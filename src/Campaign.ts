@@ -52,6 +52,7 @@ export function master(data: HuntRecords['data']) {
     ['총 처치', Object.values(data.records).reduce((n, r) => n + r.count, 0)],
     ['최초 클리어 UTC', c.date || '—'],
     ['누적 전투 시간', clock(c.time)],
+    ['PLAY TIME · P14', c.played ? clock(c.played) : '—'],
     ['전투 점수', c.score],
     ['파괴', sum('parts')],
     ['약점 타격', c.weak],

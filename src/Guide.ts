@@ -45,6 +45,8 @@ export class Guide {
     el('credits').onclick = () => g.mission.workshop.open(8)
     this.current = Math.min(9, Math.max(0, parseInt(data.settings.lesson) || 0))
     this.started = this.current < 9 && data.settings.tutor === 'on'
+    if (this.current === 8)
+      for (const flag of (data.settings.lessontrade ?? '').split(' ')) this.flags.add(flag)
     this.button()
     el('teach').onclick = () => {
       if (this.started) {
@@ -90,7 +92,13 @@ export class Guide {
   }
   private save() {
     const r = this.g.hunt.records
-    r.settings({ ...r.data.settings, lesson: String(this.current), tutor: this.started ? 'on' : 'off' })
+    r.settings({
+      ...r.data.settings,
+      lesson: String(this.current),
+      tutor: this.started ? 'on' : 'off',
+      lessontrade:
+        this.current === 8 ? [...this.flags].filter((a) => a === 'learn' || a === 'upgrade').join(' ') : '',
+    })
     this.button()
   }
   private pass(n: number) {
@@ -111,6 +119,7 @@ export class Guide {
     if (this.current !== 8 || !this.started) return
     this.flags.add(action)
     if (this.flags.has('learn') && this.flags.has('upgrade')) this.pass(8)
+    else if (action === 'learn' || action === 'upgrade') this.save()
   }
   preview() {
     const g = this.g,
@@ -141,6 +150,7 @@ export class Guide {
     for (const arm of this.g.combatFX.arms) arm.visible = false
   }
   reset() {
+    this.g.input.turned = false
     this.gravity = 'NORMAL'
     this.prior = this.last = this.first = ''
     this.until = this.stamp = 0
@@ -206,8 +216,9 @@ export class Guide {
       (h.active && !h.fighting)
     if (h.active && !h.fighting) return
     if (!tutorial.hidden) {
-      if (Math.abs(g.view.yaw) > 0.13 || g.input.dx || g.input.dy) this.flags.add('turn')
-      if (this.flags.has('turn') && Math.hypot(p.velocity.x, p.velocity.z) > 1) this.pass(0)
+      if (g.input.turned) this.flags.add('turn')
+      if (this.flags.has('turn') && (g.input.x || g.input.y) && Math.hypot(p.velocity.x, p.velocity.z) > 1)
+        this.pass(0)
       if (p.climb.current) this.pass(1)
       if (s.score.distance > 1 && p.grip.value < s.stats.grip) this.flags.add('climbed')
       if (this.flags.has('climbed') && s.resting) this.pass(2)

@@ -7,10 +7,8 @@ const pattern = new RegExp(
     .join('|'),
   'g',
 )
-export function translate(s: string) {
-  return document.documentElement.lang === 'en' && /[가-힣]/.test(s)
-    ? s.replace(pattern, (k) => english[k])
-    : s
+export function translate(s: string, lang = document.documentElement.lang) {
+  return lang === 'en' && /[가-힣]/.test(s) ? s.replace(pattern, (k) => english[k]) : s
 }
 const original = new WeakMap<Text, string>()
 const tags = new WeakMap<Element, string>()

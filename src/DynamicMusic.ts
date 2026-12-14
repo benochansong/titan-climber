@@ -180,12 +180,21 @@ export class DynamicMusic {
     this.tempo = scores[this.key].bpm * 0.73 + (bpm || scores[this.key].bpm) * 0.27
     const levels = [1, intro ? 0.23 : 1, danger, speed, +rage, +final, +end]
     if (menu) levels[1] = 0.47
+    else if (!intro) {
+      levels[1] = 0.78 + 0.12 * phase
+      if (this.key === 'iron' && phase >= 3) levels[3] = 0.74
+      if (this.key === 'magma' && phase >= 3) levels[2] = 1
+      if (this.key === 'storm' && phase >= 3) levels[1] = 1.44
+      if (this.key === 'abyss' && phase >= 3) levels[2] = 0.87
+      if (this.key === 'frost' && phase >= 2) levels[5] = final ? 1 : 0.36
+    }
     if (divine && !end) {
       if (phase === 1) levels[1] = 0.12
       if (phase === 2) levels[1] = 1.35
       if (phase === 3) levels[2] = 1
       if (phase === 5) levels[3] = 0.95
       if (phase === 6) levels[5] = levels[4] = 1
+      if (phase === 7 && !silent) levels[1] = levels[4] = 0
     }
     this.buses.forEach((node, i) => {
       let v = levels[i]

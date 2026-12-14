@@ -133,6 +133,12 @@ export class GameEngine {
   stage = new HuntStage(this)
   mission = new HuntUI(this)
   guide = new Guide(this)
+  private activeTime = 0
+  private flushTime = () => {
+    if (this.activeTime && !this.hunt.tainted && !this.hunt.records.lab)
+      this.hunt.records.playtime(this.activeTime)
+    this.activeTime = 0
+  }
   private last = 0
   private accumulator = 0
   private step = 1 / config.fixedHz
@@ -149,6 +155,8 @@ export class GameEngine {
   }
   visual: VisualDirector
   constructor() {
+    window.addEventListener('pagehide', this.flushTime)
+    this.integrity.bindings = this.input.bindings
     this.combat.subscribe((e, h) => {
       this.sound.combat(e, this.combat.weapon, h)
       if (h && e === 'ON_ATTACK_HIT') this.view.shake = Math.min(0.24, 0.05 + h.damage * 0.0018)
@@ -222,6 +230,8 @@ export class GameEngine {
     this.renderer.setAnimationLoop(this.frame)
   }
   change(mode: Mode, restart = false, mission = false, retry = false) {
+    if (this.mode === 'play') this.flushTime()
+    const retainTheme = this.mode === 'title' && mode === 'title' && this.sound.music?.key === 'menu'
     const loaded = performance.now()
     document.body.removeAttribute('data-cover')
     if (this.mode === 'title') this.guide.clearPreview()
@@ -264,9 +274,10 @@ export class GameEngine {
       this.fractureFX.update(0)
       this.ai.stop()
       this.effects.update(this.ai)
-      this.sound.reset()
+      if (!retainTheme) this.sound.reset()
     }
     if (mode === 'title') {
+      this.mission.lesson = 0
       this.terrain.root.visible = false
       this.player.hook.reset()
       this.rope.update(0)
@@ -278,7 +289,6 @@ export class GameEngine {
     if (restart) {
       if (this.player.survival.difficulty === 'NOVICE') (el('assist') as HTMLInputElement).checked = true
       this.titan.showcase(false)
-      this.sound.reset()
       this.world.reset()
       if (mission) {
         if (this.hunt.boss.body !== 'HUMANOID') {
@@ -404,6 +414,8 @@ export class GameEngine {
         this.sound.step(this.ai.position, 5)
       }
       this.combat.before(this.step, this.input)
+      if (!this.mission.lesson && !this.practice.lesson && !this.drills.active && !this.debug?.visible)
+        this.activeTime += this.step
       this.player.update(this.step, this.input, this.view.yaw)
       this.combat.after(this.step)
       this.visual.land?.step(this.step)
@@ -465,7 +477,11 @@ export class GameEngine {
         this.integrity.update()
         this.hookHUD.update(this.player, this.view)
         this.combatHUD.update()
-        el('lesson').textContent = this.practice.label || this.drills.label
+        const label = this.practice.label || this.drills.label
+        if (el('lesson').dataset.raw !== label) {
+          el('lesson').dataset.raw = label
+          el('lesson').textContent = label
+        }
         this.sound.tick()
         this.guide.tick()
         this.rig?.detail(this.view.camera)

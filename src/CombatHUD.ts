@@ -14,7 +14,10 @@ const icon = (j: number) =>
   '"/></svg>'
 const put = (id: string, v: string) => {
   const n = el(id)
-  if (n.textContent !== v) n.textContent = v
+  if (n.dataset.raw !== v) {
+    n.dataset.raw = v
+    n.textContent = v
+  }
 }
 export class CombatHUD {
   private prev = -1

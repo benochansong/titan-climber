@@ -64,7 +64,7 @@ export class Settings {
       'SETTINGS <select id="lang" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option></select>'
     const volumes = Object.entries(levels).map(([bus, v]) => {
       const id = 'vol' + bus.toLowerCase()
-      add(id, bus, v)
+      add(id, bus === 'VOICE' ? 'VOICE · 음향 안내' : bus, v)
       return id
     })
     add('resolution', '렌더링 해상도', 1, 0.5, 1.25, 0.05)
@@ -118,6 +118,21 @@ export class Settings {
         'flash',
         'blur',
       ],
+    }
+    if (document.fullscreenEnabled) {
+      const screen = document.createElement('button')
+      screen.id = 'fullscreen'
+      screen.textContent = '화면 모드'
+      screen.onclick = () => {
+        const task = document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen()
+        task.catch(() => {
+          screen.textContent = 'F11'
+        })
+      }
+      d.append(screen)
+      pages.GRAPHICS.push('fullscreen')
     }
     const panes: HTMLElement[] = []
     Object.entries(pages).forEach(([name, ids], i) => {

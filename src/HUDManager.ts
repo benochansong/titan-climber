@@ -11,7 +11,10 @@ const directions = [
 ] as const
 const text = (id: string, value: string) => {
   const node = el(id)
-  if (node.textContent !== value) node.textContent = value
+  if (node.dataset.raw !== value) {
+    node.dataset.raw = value
+    node.textContent = value
+  }
 }
 export class HUDManager {
   private bars = [

@@ -34,6 +34,7 @@ export class Controls {
   }
 }
 export class InputManager extends Controls {
+  turned = false
   bindings = new Bindings()
   private held = new Set<string>()
   get reaching() {
@@ -112,6 +113,7 @@ export class InputManager extends Controls {
       if (active() && (document.pointerLockElement === canvas || e.buttons !== 0)) {
         const b = this.bindings,
           scale = b.mouse * (this.aim ? b.aim : b.camera)
+        if (e.movementX || e.movementY) this.turned = true
         this.dx += e.movementX * scale
         this.dy += e.movementY * scale * (b.invert ? -1 : 1)
       }

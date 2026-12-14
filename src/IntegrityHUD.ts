@@ -1,3 +1,4 @@
+import { keyName, type Bindings } from './Bindings'
 import { Vector3 } from 'three'
 import { el } from './HUDManager'
 import type { CombatSystem } from './CombatSystem'
@@ -43,6 +44,10 @@ const effects: Record<string, string> = {
 const v = new Vector3()
 const percent = (n: number) => Math.round(n * 100) + '%'
 export class IntegrityHUD {
+  bindings?: Bindings
+  private key(code: string) {
+    return keyName(this.bindings?.get(code) ?? code)
+  }
   private canvas = el('scan') as HTMLCanvasElement
   private ctx = this.canvas.getContext('2d')!
   private panel = el('integrity')
@@ -168,7 +173,7 @@ export class IntegrityHUD {
       if (v.y > 0.72 && Math.abs(v.x) < 0.4) return
       if (v.z > 1 || v.z < 0 || Math.abs(v.x) > 0.97 || Math.abs(v.y) > 0.94) return
       const x = Math.round(((v.x + 1) * canvas.width) / 2),
-        y = Math.round(((1 - v.y) * canvas.height) / 2)
+        y = Math.round(((1 - v.y) * canvas.height) / 2) + (label ? 32 : 0)
       ctx.font = label ? 'bold 13px "Barlow Condensed",sans-serif' : 'bold 15px sans-serif'
       ctx.textAlign = 'center'
       if (label) {
@@ -182,12 +187,12 @@ export class IntegrityHUD {
     if (beast) {
       const a = p.climb.current
       if (a?.forward && a.reachable(a.forward))
-        marker(a.forward.world, 'W  ›  ' + a.forward.owner, '#79ffe3', true)
-      if (a?.back && a.reachable(a.back)) marker(a.back.world, 'S ‹', '#ffc869', true)
+        marker(a.forward.world, this.key('KeyW') + '  ›  ' + a.forward.owner, '#79ffe3', true)
+      if (a?.back && a.reachable(a.back)) marker(a.back.world, this.key('KeyS') + ' ‹', '#ffc869', true)
       if (!p.climb.active && !p.hook.connected && !p.hook.firing) {
-        const entry = beast.entry()
-        if (entry && entry.world.distanceTo(p.position) < 40)
-          marker(entry.world, 'F   ' + entry.route + ' · ' + entry.owner, '#8affea', true)
+        const entry = p.hook.aim.selected
+        if (entry && !p.hook.blocked && entry.world.distanceTo(p.position) <= p.hook.aim.range)
+          marker(entry.world, this.key('KeyF') + '   ' + entry.route + ' · ' + entry.owner, '#8affea', true)
       }
     }
     for (const a of p.climb.anchors) {

@@ -289,7 +289,8 @@ export class Soundscape {
       this.accent = (this.mix?.now ?? 0) + 3
   }
   combat(e: import('./CombatConfig').CombatEvent, i: number, h?: Hit) {
-    const pitch = [720, 122, 510, 970, 310][i]
+    if (h && h.weapon !== 'BOMB') i = ['BLADE', 'HAMMER', 'RIFLE', 'PISTOL', 'SPEAR'].indexOf(h.weapon)
+    const pitch = h?.weapon === 'BOMB' ? 167 : [720, 122, 510, 970, 310][i]
     const play = (...patch: Patch[]) => this.fx('COMBAT', e, patch, h?.point)
     switch (e) {
       case 'ON_EQUIP':
@@ -384,7 +385,12 @@ export class Soundscape {
       this.fx(
         'TITAN',
         'roar:' + this.theme,
-        roars[this.theme],
+        [
+          ...roars[this.theme],
+          [182, 2.35, 1.56, 'noise', 0.04, 0.55, 0.13],
+          [927, 1.65, 0.49, 'noise', 0.29, 0.35, 0.14],
+          [55, 1.34, 0.28, 'triangle', 0.19, 0.72, 0.09],
+        ],
         (g.beast?.head ?? g.titan.head).motion.position,
         0.96,
       )
@@ -408,7 +414,7 @@ export class Soundscape {
       k = this.theme,
       z = b?.hazards
     m.listen(g.view.camera)
-    const wet = !!p.field?.submerged,
+    const wet = h.state !== 'VICTORY' && !!p.field?.submerged,
       gravity = p.field?.gravity.mode ?? 'NORMAL'
     if (wet !== m.underwater) {
       m.water(wet)
@@ -427,6 +433,9 @@ export class Soundscape {
         p.velocity.y < -11 ||
         s.wave.warning ||
         g.ai.state === 'TELEGRAPH' ||
+        b?.shape === 'burrow' ||
+        !!z?.frozen ||
+        !!f?.jam ||
         (f?.heat ?? 0) > 70 ||
         (z?.frost ?? 0) > 70 ||
         (p.field?.oxygen ?? 100) < 25
@@ -434,7 +443,12 @@ export class Soundscape {
     const scene = !h.active || h.fighting ? 'fight' : h.state
     if (scene !== this.scene) {
       this.scene = scene
-      if (scene === 'VICTORY') music.start('menu', true)
+      if (scene === 'VICTORY') {
+        music.start('menu', true)
+        m.water(false)
+        m.clear('AMBIENCE')
+        this.bed = this.wind = undefined
+      }
       if (scene === 'FINAL_STRIKE')
         this.fx(
           'CINEMATIC',
@@ -467,7 +481,7 @@ export class Soundscape {
       phase >= h.boss.phases.length - 1,
       mode,
     )
-    if (!this.enabled) return
+    if (!this.enabled || scene === 'VICTORY') return
     const bed = this.bed?.gain,
       wind = this.wind?.gain
     if (this.ready('environment', 0.126)) {
@@ -499,6 +513,95 @@ export class Soundscape {
       Math.max(1.8, 5 - phase * 0.39),
     )
     if (scene !== 'fight' && scene !== 'ESCAPE_SEQUENCE') return
+    if (b?.dragon && !b.landed)
+      this.fx(
+        'TITAN',
+        'wings',
+        [
+          [535, 0.99, 1.45, 'noise', 0, 0.21, 0.25],
+          [65, 0.48, 0.38, 'triangle', 0.18, 0.45],
+        ],
+        pos,
+        1.33,
+      )
+    if (b?.shape === 'burrow')
+      this.fx(
+        'TITAN',
+        'burrow',
+        [
+          [127, 0.72, 1.2, 'noise', 0, 1.7, 0.12],
+          [66, 0.41, 0.38],
+        ],
+        pos,
+        0.48,
+      )
+    if (b?.dragon && z?.lightning === 'DISCHARGING')
+      this.fx(
+        'TITAN',
+        'bolt',
+        [
+          [3800, 0.17, 0.96, 'noise'],
+          [99, 1.5, 0.88, 'triangle', 0.09, 0.42],
+          [384, 1.59, 1.5, 'noise', 0.13, 0.4, 0.09],
+        ],
+        z.center,
+        1.3,
+      )
+    if (k === 'iron' && f?.warning)
+      this.fx(
+        'TITAN',
+        'voltage',
+        [
+          [123, 0.29, 0.29, 'sawtooth'],
+          [3315, 0.2, 0.6, 'noise', 0.06],
+        ],
+        pos,
+        0.7,
+      )
+    if (k === 'magma' && (f?.heat ?? 0) > 40)
+      this.fx(
+        'AMBIENCE',
+        'embers',
+        [
+          [1820, 0.36, 0.63, 'noise', 0, 0.27],
+          [3700, 0.11, 0.36, 'noise', 0.19],
+        ],
+        undefined,
+        0.63,
+      )
+    if (z?.frozen)
+      this.fx(
+        'PLAYER',
+        'ice',
+        [
+          [2155, 0.56, 0.63, 'noise'],
+          [1562, 1, 0.29, 'sine', 0.26],
+        ],
+        undefined,
+        2,
+      )
+    if (wet)
+      this.fx(
+        'AMBIENCE',
+        'bubbles',
+        [
+          [226, 0.29, 0.34, 'sine', 0, 2],
+          [337, 0.31, 0.27, 'sine', 0.18, 2.5],
+        ],
+        undefined,
+        1.8,
+      )
+    if (b?.divine && g.ai.action?.active)
+      this.fx(
+        'TITAN',
+        'resonance',
+        [
+          [98, 1.2, 0.43, 'vowel', 0, 1.5, 0.24],
+          [148, 1.2, 0.28, 'vowel', 0.07, 1.5, 0.24],
+        ],
+        b.hazards.center,
+        1.35,
+      )
     if (p.hook.connected) {
       const r = p.hook.rope
       if (Math.abs(r.rate) > 1)

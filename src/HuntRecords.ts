@@ -75,6 +75,7 @@ const blankCampaign = () => ({
   date: '',
   weapon: '',
   escape: false,
+  played: 0,
   time: 0,
   score: 0,
   weak: 0,
@@ -120,7 +121,7 @@ export function validate(raw: unknown): Save {
   }
   const c = data.campaign
   if (c) {
-    for (const k of ['time', 'score', 'weak', 'distance', 'hooks', 'falls', 'retries'] as const)
+    for (const k of ['played', 'time', 'score', 'weak', 'distance', 'hooks', 'falls', 'retries'] as const)
       save.campaign[k] = positive(c[k])
     if (typeof c.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.date)) save.campaign.date = c.date
     if (typeof c.weapon === 'string' && /^(RIFLE|PISTOL|BLADE|SPEAR|HAMMER|BOMB)$/.test(c.weapon))
@@ -247,6 +248,13 @@ export class HuntRecords {
     this.data = next
     this.source = raw
     return message
+  }
+  playtime(seconds: number) {
+    if (!positive(seconds)) return
+    if (this.local) this.read()
+    const campaign = { ...this.data.campaign }
+    campaign.played += seconds
+    this.write({ ...this.data, campaign })
   }
   settings(settings: Save['settings']) {
     if (this.local) this.read()

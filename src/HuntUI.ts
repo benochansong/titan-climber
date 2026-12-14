@@ -212,7 +212,6 @@ export class HuntUI {
           this.page(state)
         })
         return
-        return
       }
       if (action === 'records') {
         const block = this.panel.querySelector('details.archive') as HTMLDetailsElement
@@ -651,6 +650,12 @@ export class HuntUI {
     const state = this.h.state
     this.g.change('dead')
     const receipt = this.h.receipt
+    if (receipt?.unlocked) this.g.sound.trade('unlock', false)
+    if (receipt?.record)
+      this.g.sound.fx('UI', 'record', [
+        [1174, 0.44, 0.23, 'sine', 0.55],
+        [1568, 0.66, 0.25, 'sine', 0.67],
+      ])
     if (receipt && receipt.to > receipt.from) {
       this.g.sound.play()
       this.g.sound.fanfare(receipt.to === 50)

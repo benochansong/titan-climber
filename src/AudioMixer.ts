@@ -187,7 +187,7 @@ export class AudioMixer {
       s.buffer = this.noise
       s.loop = a.loop
       f.type = 'bandpass'
-      f.Q.value = 0.84
+      f.Q.value = a.id.startsWith('roar:') ? 0.53 : 0.84
       f.frequency.setValueAtTime(hz, t)
       if (!a.loop) f.frequency.exponentialRampToValueAtTime(hz * end, t + d)
       s.connect(f).connect(gain)
@@ -199,6 +199,25 @@ export class AudioMixer {
       if (wave) s.setPeriodicWave(wave)
       else s.type = w as OscillatorType
       s.frequency.setValueAtTime(hz, t)
+      // An irregular throat pulse under the pitched partials, fixed for each voice.
+      if (a.id.startsWith('roar:')) {
+        const organic = !a.id.endsWith('iron'),
+          rate = organic ? 32 : 17
+        for (let j = 0; j < d * rate; j++) {
+          const k = j / rate
+          s.detune.linearRampToValueAtTime(
+            organic
+              ? 95 * Math.sin(k * 4.7) +
+                  43 * Math.sin(k * 32 + hz) +
+                  35 * Math.sin(k * 68) +
+                  28 * Math.sin(k * 8.1)
+              : j % 4 === 1
+                ? -63
+                : 0,
+            t + k,
+          )
+        }
+      }
       if (end !== 1) s.frequency.exponentialRampToValueAtTime(hz * end, t + d)
       s.connect(gain)
       src = s

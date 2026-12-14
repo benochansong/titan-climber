@@ -583,3 +583,100 @@ body.selecting :is(#radio, #tutorial) {
     margin-top: 1vh;
   }
 }
+
+.schematic {
+  float: right;
+  width: clamp(78px, 8vw, 142px);
+  margin: 0 0 8px 12px;
+  color: #a8c3cf;
+  background: radial-gradient(ellipse, #89d6ee18, transparent 73%);
+  border: 1px solid var(--rule);
+  padding: 4px;
+}
+.schematic.r1 {
+  color: #72ceff;
+}
+.schematic.r2 {
+  color: #c7a4ff;
+}
+.schematic.r3 {
+  color: #ffb750;
+}
+.schematic.r4 {
+  color: #6affe4;
+}
+#workshop .spec h3 {
+  overflow-wrap: anywhere;
+}
+#hud #warning {
+  top: 28%;
+  font-size: clamp(13px, 2vh, 24px);
+  letter-spacing: 0.09em;
+}
+body:has(#tutorial:not([hidden])) #warning {
+  top: 34%;
+}
+body:has(#radio:not(:empty)) #hint {
+  bottom: 13%;
+}
+body:has(#fieldHud:not([hidden])) #integrity {
+  top: 35%;
+}
+#hud #integrity {
+  top: 35%;
+}
+#hud #stats {
+  font-size: clamp(12px, 1.8vh, 19px);
+}
+#hud #altitude {
+  max-width: 20vw;
+}
+#hud #quick {
+  font-size: clamp(12px, 1.7vh, 22px);
+  max-width: 96vw;
+  text-align: center;
+  white-space: normal;
+}
+#hud #item {
+  padding: 6px 24px;
+}
+#hud #hint {
+  font-size: clamp(13px, 1.9vh, 24px);
+  padding: 4px 12px;
+}
+#hud #grappler,
+#hud #gear {
+  max-width: 29vw;
+  white-space: pre-wrap;
+}
+#hud #gear {
+  white-space: normal;
+}
+#radio {
+  max-width: 39vw;
+}
+body:not(.play) #radio {
+  display: none;
+}
+@media (min-width: 1700px) {
+  #hud #grappler {
+    zoom: 1;
+  }
+}
+@media (max-height: 800px) {
+  #hud #stats div {
+    margin-top: 4px;
+  }
+  #hud #stats progress {
+    height: 6px;
+  }
+  #hud #stats {
+    padding-block: 2px;
+  }
+}
+#fullscreen {
+  width: auto;
+  padding: 5px 12px;
+  margin: 5px 0;
+  font-size: 15px;
+}
