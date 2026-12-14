@@ -122,8 +122,8 @@ export function pilot(g) {
     out(id + ' ' + c.damage.get(id).durability + ' ' + c.last?.partId + ' energy ' + Math.round(p.energy))
   }
 
-  function precision() {
-    if (ai.level === 'NIGHTMARE') {
+  function precision(ranged = false) {
+    if (!ranged && ai.level === 'NIGHTMARE') {
       walk(1, 7)
       tick(0.75)
       i.equip = 1
@@ -203,7 +203,10 @@ export function pilot(g) {
     tick(3)
     walk(1, 2)
     out('shoulder')
-    if (ai.level === 'VETERAN') {
+    if (
+      (!ranged && ai.level === 'VETERAN') ||
+      (ranged && ai.level === 'NIGHTMARE' && h.records.snapshot.level === 20)
+    ) {
       walk(1, 3)
       for (let n = 0; n < 7; n++) {
         i.special = c.gauge >= 100

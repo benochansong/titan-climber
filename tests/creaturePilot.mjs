@@ -1,4 +1,4 @@
-export function creaturePilot(g, id) {
+export function creaturePilot(g, id, careful = false) {
   function launch(g, id) {
     const { player: p, input: i } = g
     g.advance(1 / 120)
@@ -11,12 +11,25 @@ export function creaturePilot(g, id) {
       g.advance(1 / 120)
       if (p.climb.current) break
     }
-    if (p.climb.current?.id !== id) throw new Error('Failed to catch ' + id + ' at ' + p.climb.current?.id)
+    if (p.climb.current?.id !== id && !(careful && p.climb.current?.route === id[0]))
+      throw new Error('Failed to catch ' + id + ' at ' + p.climb.current?.id)
   }
   const { player: p, combat: c, ai, hunt: h, input: i } = g,
     trace = []
   function tick(n) {
-    for (let j = 0; j < n && h.fighting; j++) g.advance(1 / 120)
+    for (let j = 0; j < n && h.fighting; j++) {
+      if (careful) {
+        const x = ai.action
+        if (g.beast.ice && g.beast.hazards.frost >= 34) g.beast.hazards.heat()
+        i.hold = !!(
+          pos() &&
+          !p.survival.bag.remaining &&
+          (x?.active || (g.beast.ice && g.beast.hazards.slip > 0.26))
+        )
+      }
+      g.advance(1 / 120)
+    }
+    if (careful) i.hold = false
   }
   const pos = () => p.climb.current
   function out(s = '') {
@@ -43,6 +56,23 @@ export function creaturePilot(g, id) {
         return
       }
       if (p.survival.balance < 58 && a.rest) tick(260)
+      if (careful && a.rest && p.grip.value < 60) tick(600)
+      if (
+        careful &&
+        !a.rest &&
+        p.survival.balance < 53 &&
+        p.survival.bag.stock[2] &&
+        !p.survival.bag.cooldown[2]
+      ) {
+        i.item = 2
+        i.use = true
+        tick(60)
+      }
+      if (careful && !a.rest && p.grip.value < 35 && p.survival.bag.stock[1] && !p.survival.bag.cooldown[1]) {
+        i.item = 1
+        i.use = true
+        tick(115)
+      }
       i.y = back ? -1 : 1
       i.run = true
       tick(6)
@@ -51,12 +81,18 @@ export function creaturePilot(g, id) {
       i.run = false
       tick(16)
       out()
-      if (pos() === a) break
+      if (pos() === a && !careful) break
     }
   }
   function cut(id) {
     const z = c.damage.get(id)
     for (let k = 0; k < 36 && h.fighting && pos() && z.durability > 0; k++) {
+      if (careful && pos().rest && p.grip.value < 35) tick(580)
+      if (careful && p.health.value < 49 && p.survival.bag.stock[0] && !p.survival.bag.cooldown[0]) {
+        i.item = 0
+        i.use = true
+        tick(230)
+      }
       i.attack = true
       i.special = c.gauge >= 100
       tick(59)
@@ -68,7 +104,7 @@ export function creaturePilot(g, id) {
     out()
   }
   function breach() {
-    if (h.boss.id === 'desert') {
+    if (h.boss.id === 'desert' && !careful) {
       walk('Leg3')
       cut('Leg3')
       walk('A-0')
