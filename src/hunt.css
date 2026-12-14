@@ -1,0 +1,337 @@
+#campaign {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(100deg, #041019f7 0%, #08131de8 44%, #0d1d28ab);
+  padding: 4vh 5vw;
+  color: #fbf5e7;
+  font-size: clamp(13px, 1.65vh, 19px);
+}
+#campaign .sheet {
+  width: min(100%, 1140px);
+  margin: auto;
+}
+.folio,
+#cinema small {
+  display: block;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  font-size: 1.05em;
+}
+.folio {
+  border-bottom: 1px solid #ffcd805f;
+  padding-bottom: 1.2vh;
+}
+#campaign h2 {
+  font:
+    400 clamp(34px, min(6vw, 7vh), 84px)/1.15 Anton,
+    'Malgun Gothic';
+  letter-spacing: 0.02em;
+  margin: 2vh 0;
+}
+#campaign .sub {
+  font-size: 1.4em;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+#campaign nav,
+.levels {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+#campaign nav {
+  margin-top: 3vh;
+  border-top: 1px solid #eec4804f;
+  padding-top: 2vh;
+}
+#campaign button {
+  letter-spacing: 0.07em;
+  width: auto;
+  height: auto;
+  min-height: 42px;
+  padding: 0.75em 1.35em;
+  margin: 0;
+  font:
+    600 1.08em 'Barlow Condensed',
+    'Malgun Gothic';
+  background: #091724c9;
+  border-color: #e9dcb144;
+}
+#campaign button:hover:enabled,
+#campaign button:focus-visible {
+  border-color: var(--gold);
+  background: #5b4830;
+}
+#campaign nav button:first-child {
+  color: #211e17;
+  background: linear-gradient(115deg, #d69742, #ffdb94);
+  border-color: #ffe4aa;
+}
+#campaign button:disabled {
+  cursor: default;
+  color: #bec5c8;
+  transform: none;
+  filter: none;
+}
+#campaign button[aria-pressed='true'] {
+  border-color: #ffd380;
+  background: #42301f;
+}
+#campaign .levels button {
+  color: var(--gold);
+}
+.cards,
+.gearList {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 2vh 0;
+}
+#campaign .cards button,
+#campaign .gearList button {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: clamp(12px, 1.7vw, 25px);
+  gap: 8px;
+  letter-spacing: 0;
+  min-width: 0;
+}
+#campaign .cards button:enabled {
+  background: linear-gradient(125deg, #684623bd, #21272d);
+  border-color: var(--gold);
+}
+.cards small,
+.brief small {
+  font-size: 1.05em;
+  letter-spacing: 0.12em;
+}
+.cards button:disabled small {
+  color: #9eabb2;
+}
+.cards b,
+.gearList b {
+  font: normal clamp(16px, 1.66vw, 26px) Anton;
+  letter-spacing: 0.035em;
+}
+.cards span,
+.gearList span {
+  font-size: 0.85em;
+}
+.cards span:last-child {
+  border-top: 1px solid #fff2;
+  padding-top: 8px;
+}
+.gearList {
+  grid-template-columns: repeat(3, 1fr);
+}
+.gearList b {
+  color: var(--tint);
+}
+.brief {
+  background: linear-gradient(90deg, #081a27cc, transparent);
+  padding: 3vh 2vw;
+  border-left: 3px solid var(--gold);
+  line-height: 1.85;
+  font-size: 1.12em;
+}
+.result {
+  display: grid;
+  grid-template-columns: 21% 1fr;
+  gap: 3%;
+  align-items: center;
+  margin: 3vh 0;
+}
+.rank {
+  font: 400 min(7vw, 10vh) Anton;
+  text-align: center;
+  color: var(--gold);
+  line-height: 1.2;
+}
+.rank small {
+  display: block;
+  font: 600 21px 'Barlow Condensed';
+  letter-spacing: 0.14em;
+}
+.rank.SSS {
+  color: #ffebaf;
+  text-shadow: 0 0 30px #ffb834ad;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce) .rank.SSS {
+    animation: glint 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes glint {
+  to {
+    text-shadow:
+      0 0 48px #fc9e22,
+      0 0 15px #ffe68a;
+  }
+}
+.facts,
+.prizes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0 2vw;
+}
+.facts div,
+.prizes div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #fbeccd28;
+  gap: 6px;
+  padding: 1.32vh 0;
+}
+.facts span {
+  color: #c0ccd5;
+  font-size: 0.94em;
+}
+.facts b,
+.prizes b {
+  color: #fff0cc;
+  font-size: 1.25em;
+}
+.prizes {
+  padding: 0 1.5em;
+  background: #60472270;
+  color: var(--gold);
+  letter-spacing: 0.05em;
+}
+#cinema,
+#phaseLine,
+#objective {
+  position: fixed;
+  pointer-events: none;
+  text-shadow:
+    0 2px 7px #000,
+    0 0 12px #000;
+}
+#cinema {
+  text-align: center;
+  inset: 0;
+  padding-top: 67vh;
+  background: linear-gradient(0deg, #020910e0, transparent 40%);
+  box-shadow:
+    inset 0 6vh #02070b,
+    inset 0 -6vh #02070b;
+}
+#cinema b {
+  font: 400 min(8vh, 7vw) Anton;
+  display: block;
+  letter-spacing: 0.055em;
+}
+#cinema span {
+  font-size: 2vh;
+  letter-spacing: 0.26em;
+}
+#cinema i {
+  position: absolute;
+  right: 4%;
+  bottom: 2%;
+  letter-spacing: 0.18em;
+  font-style: normal;
+}
+#cinema.banner {
+  padding: 0;
+  top: 22%;
+  bottom: auto;
+  box-shadow: none;
+  background: linear-gradient(90deg, transparent, #08161edd, transparent);
+  font-size: 1.7vh;
+}
+#cinema.banner b {
+  font-size: 3.5vh;
+}
+#cinema.banner span {
+  font-size: 1.6vh;
+  letter-spacing: 0.07em;
+}
+#phaseLine {
+  text-align: center;
+  top: 9.6%;
+  left: 28%;
+  width: 44%;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  font-size: clamp(11px, 1.75vh, 19px);
+}
+#objective {
+  right: 3.4%;
+  top: 27%;
+  width: clamp(145px, 17vw, 255px);
+  font-size: clamp(11px, 1.5vh, 16px);
+  text-align: right;
+  background: linear-gradient(90deg, transparent, #04131be0);
+  padding: 8px 10px;
+  border-right: 2px solid #ff713a;
+}
+#objective progress {
+  height: 4px;
+}
+#objective b {
+  color: #ffba85;
+  letter-spacing: 0.12em;
+}
+#objective p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+#objective span {
+  display: block;
+  margin-top: 8px;
+  color: var(--gold);
+}
+.evac
+  #hud
+  > :is(header, #integrity, #scan, #breakInfo, #gear, #impact, #mastery, #actionInfo, #lesson, #attack) {
+  display: none !important;
+}
+#huntInfo {
+  width: 100%;
+  word-break: break-word;
+  color: var(--gold);
+}
+@media (max-height: 760px) {
+  #phaseLine {
+    top: 10.6%;
+    font-size: 11px;
+  }
+  #objective {
+    top: 30%;
+    transform-origin: top right;
+    transform: scale(0.87);
+  }
+  .play header {
+    top: 2.4%;
+  }
+}
+@media (max-width: 950px) {
+  .cards,
+  .gearList,
+  .facts,
+  .prizes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 570px) {
+  .cards,
+  .gearList,
+  .facts,
+  .prizes,
+  .result {
+    grid-template-columns: 1fr;
+  }
+  #objective {
+    transform: scale(0.74);
+    transform-origin: top right;
+  }
+  #phaseLine {
+    letter-spacing: 0;
+  }
+}

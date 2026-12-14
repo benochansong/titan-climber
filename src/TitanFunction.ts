@@ -1,6 +1,12 @@
 import type { PartDamage } from './PartDamage'
 import type { AttackId } from './TitanAIConfig'
-export const arms = new Set<AttackId>(['ARM_WHIP', 'SWEEPING_HAND', 'TITAN_FIST', 'WALL_CRUSH'])
+export const arms = new Set<AttackId>([
+  'LAST_GUARDIAN',
+  'ARM_WHIP',
+  'SWEEPING_HAND',
+  'TITAN_FIST',
+  'WALL_CRUSH',
+])
 const legs = new Set<AttackId>(['LEG_SHAKE', 'STONE_STOMP', 'EARTH_SHATTER'])
 const energy = new Set<AttackId>(['EARTH_SHATTER', 'GRAPPLE_BREAKER'])
 export class TitanFunction {
@@ -75,7 +81,11 @@ export class TitanFunction {
   allowed(id: AttackId, s: number) {
     const b = this.limb(s)
     if (arms.has(id))
-      return b.arm < 1 && (id !== 'SWEEPING_HAND' || b.hand < 1) && !(id === 'WALL_CRUSH' && this.knees === 2)
+      return (
+        b.arm < 1 &&
+        ((id !== 'SWEEPING_HAND' && id !== 'LAST_GUARDIAN') || b.hand < 1) &&
+        !(id === 'WALL_CRUSH' && this.knees === 2)
+      )
     if (legs.has(id) && b.knee) return false
     if (!this.power && energy.has(id)) return false
     if (id === 'TITAN_SPIN' && (this.shake < 0.64 || this.knees === 2)) return false

@@ -186,13 +186,14 @@ export class TitanAIController {
       ++this.serial,
       c,
       Math.max(
-        0.55,
+        this.selector.pressure.phase ? 0.9 : 0.55,
         a.warning *
+          (this.selector.pressure.phase?.warning ?? 1) *
           rule.warning *
           this.warningScale *
           (1 + this.body.limb(c.side).arm * (a.kind === 'contact' ? 0.23 : 0)),
       ),
-      a.recovery * rule.rest * this.body.recovery,
+      a.recovery * rule.rest * (this.selector.pressure.phase?.recovery ?? 1) * this.body.recovery,
       this.titan,
       r,
     )
@@ -207,14 +208,19 @@ export class TitanAIController {
     else {
       this.chain = []
       const options = combos.filter((set) => set[0] === a.id)
-      if (options.length && a.chain && this.pressure < 48 && ++this.transitions % 4 < this.rules.chain) {
+      if (
+        options.length &&
+        a.chain &&
+        this.pressure < 48 &&
+        ++this.transitions % 4 < this.rules.chain + (this.rules.chain && this.selector.pressure.tier * 0.43)
+      ) {
         this.chain = options[this.transitions % options.length].slice(1)
       }
     }
   }
   force(id: AttackId) {
     if (this.action || this.state === 'DORMANT' || this.state === 'DEFEATED') return false
-    const a = this.selector.library.find((a) => a.id === id)
+    const a = this.selector.pool.find((a) => a.id === id)
     const r = perceive(this.titan, this.player, this.terrain)
     const c = a && this.selector.evaluate(a, r, this.titan, true)
     if (c) this.start(c, r)
@@ -289,8 +295,9 @@ export class TitanAIController {
         this.emit('ON_TITAN_EXHAUSTED')
       } else this.state = 'TRACKING'
       this.next = Math.max(
+        this.next,
         this.until,
-        this.time + this.rules.gap * (this.chain.length ? 0.6 : 1),
+        this.time + (this.rules.gap / this.selector.pressure.frequency) * (this.chain.length ? 0.6 : 1),
         this.recentImpact + 2.4,
       )
       this.action = undefined
@@ -322,7 +329,11 @@ export class TitanAIController {
               ? -0.75
               : 0
       const dest = this.direction
-        .set(0, 0, speed * dt * this.body.walk * (1 - this.body.bend))
+        .set(
+          0,
+          0,
+          speed * dt * this.body.walk * (this.selector.pressure.phase?.move ?? 1) * (1 - this.body.bend),
+        )
         .applyAxisAngle(up, this.yaw)
         .add(this.position)
       if (this.terrain.clear(dest)) this.position.copy(dest)

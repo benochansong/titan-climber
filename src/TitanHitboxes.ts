@@ -37,6 +37,20 @@ export class TitanHitboxes {
   }
   private hazard(x: Action, p: Vector3) {
     const time = -x.remaining
+    if (x.a.id === 'COLLAPSING_TITAN') {
+      let hit = false
+      for (const [i, r] of this.rocks.entries()) {
+        const age = time - i * 0.06
+        r.visible = age >= 0 && age < 1.36
+        if (!r.visible) continue
+        r.point.copy(x.aim)
+        r.point.x += Math.cos(i * 2.4) * Math.sqrt(i)
+        r.point.z += Math.sin(i * 2.4) * Math.sqrt(i)
+        r.point.y += 8 - age * age * 14
+        if (p.distanceToSquared(r.point) < 1.22 ** 2) hit = true
+      }
+      return hit
+    }
     if (x.a.id !== 'EARTH_SHATTER' && !x.choice.plan) return false
     const n = x.choice.plan?.wall.normal
     this.danger.copy(this.ground)
@@ -72,7 +86,7 @@ export class TitanHitboxes {
     }
     if (
       (a.id === 'TITAN_FIST' && Math.abs(x.remaining) < 0.2) ||
-      (a.id === 'SWEEPING_HAND' && x.progress > 0.13 && x.progress < 0.88)
+      ((a.id === 'SWEEPING_HAND' || a.id === 'LAST_GUARDIAN') && x.progress > 0.13 && x.progress < 0.88)
     ) {
       touch = this.sphere(b.hand, -1.55, 0.43, a.radius, p)
     }
@@ -87,12 +101,14 @@ export class TitanHitboxes {
       }
     }
     if (!x.struck) return touch
+    if (a.id === 'CORE_SURGE' && -x.remaining < 0.22)
+      touch = this.sphere(ai.titan.head, 3.12, 2.74, a.radius, p)
     if (a.kind === 'quake') {
       const prev = this.radius
       this.radius = Math.min(a.radius, -x.remaining * a.speed!)
       const range = offset.copy(p).setY(0).distanceTo(this.ground)
       const front = prev < a.radius && range >= prev - 0.36 && range <= this.radius + 0.36 && p.y < 1.37
-      const stomp = -x.remaining < 0.12 && this.sphere(part, -0.15, 1.1, 2, p)
+      const stomp = a.id !== 'FINAL_ROAR' && -x.remaining < 0.12 && this.sphere(part, -0.15, 1.1, 2, p)
       if (front || stomp) touch = true
     }
     if (x.choice.plan && -x.remaining < 0.32) {
@@ -110,7 +126,13 @@ export class TitanHitboxes {
       w = ai.titan.wave,
       id = x.a.id
     if (!a || !x.a.shock || w.impulse) return
-    if (!direct && ['SWEEPING_HAND', 'ARM_WHIP', 'TITAN_FIST'].includes(id)) return
+    if (
+      !direct &&
+      ['LAST_GUARDIAN', 'CORE_SURGE', 'COLLAPSING_TITAN', 'SWEEPING_HAND', 'ARM_WHIP', 'TITAN_FIST'].includes(
+        id,
+      )
+    )
+      return
     const name = a.part.name
     const side = name.startsWith('L ') ? -1 : name.startsWith('R ') ? 1 : 0
     let scale = 1
@@ -118,7 +140,11 @@ export class TitanHitboxes {
     if (id === 'HEAD_THRASH' && !/Head|Neck/.test(name)) scale = 0.13
     if (id === 'STONE_STOMP' && (!lower.test(name) || side !== x.choice.side)) scale = 0.62
     if (x.choice.plan && !direct) scale = 0.23
-    const k = ai.power * scale * (0.84 + 0.36 * Math.min(1, a.acceleration.length() / 85))
+    const k =
+      ai.selector.pressure.shock *
+      ai.power *
+      scale *
+      (0.84 + 0.36 * Math.min(1, a.acceleration.length() / 85))
     w.impulse = {
       id,
       serial: x.serial,
@@ -192,7 +218,7 @@ export class TitanHitboxes {
         ai.recentImpact = ai.time
         ai.pressure = Math.min(100, ai.pressure + 22)
         p.survival.damage(
-          x.a.damage * p.survival.rules.damage * ai.power,
+          x.a.damage * ai.selector.pressure.damage * p.survival.rules.damage * ai.power,
           x.choice.plan ? 'CRUSH_DAMAGE' : 'TITAN_ATTACK_DAMAGE',
         )
         if (!p.climb.active) {

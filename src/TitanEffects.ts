@@ -15,6 +15,10 @@ const offset = new T.Vector3(),
   temp = new T.Object3D()
 export class TitanEffects {
   private group = new T.Group()
+  private pulse = new T.Mesh(
+    new T.SphereGeometry(1, 18, 12),
+    new T.MeshBasicMaterial({ color: 0xff5b21, wireframe: true, transparent: true, depthWrite: false }),
+  )
   private front = band(0.965, 0xffd486, 0.92)
   private dust = band(0.845, 0xffba70, 0.32)
   private hazard = band(0, 0xff5817, 0.31)
@@ -57,6 +61,7 @@ export class TitanEffects {
     this.track.rotation.x = -Math.PI / 2
     this.rocks.frustumCulled = this.trail.frustumCulled = false
     this.group.add(
+      this.pulse,
       this.front,
       this.dust,
       this.hazard,
@@ -78,6 +83,16 @@ export class TitanEffects {
       this.serial = x.serial
       this.trailCount = this.trail.count = 0
       this.clock = 0
+    }
+    const surge = x.a.id === 'CORE_SURGE',
+      rain = x.a.id === 'COLLAPSING_TITAN'
+    this.pulse.visible = surge || rain
+    if (this.pulse.visible) {
+      if (surge) this.pulse.position.set(0, 3.12, 2.74).applyMatrix4(ai.titan.head.matrixWorld)
+      else this.pulse.position.copy(x.aim)
+      this.pulse.scale.setScalar(x.a.radius)
+      this.pulse.material.opacity =
+        0.09 + 0.12 * x.windup + (x.struck ? 0.08 : 0.04 * Math.sin(x.elapsed * 10))
     }
     const wave = x.a.kind === 'quake'
     this.front.visible = this.dust.visible = h.radius > 0 && h.radius < x.a.radius
@@ -104,7 +119,7 @@ export class TitanEffects {
       if (r.visible) {
         temp.position.copy(r.point)
         temp.rotation.set(x.elapsed * 4, n * 1.36, x.elapsed * 3)
-        temp.scale.setScalar(1)
+        temp.scale.setScalar(rain ? 1.62 : 1)
         temp.updateMatrix()
         this.rocks.setMatrixAt(n++, temp.matrix)
       }

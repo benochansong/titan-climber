@@ -212,7 +212,10 @@ export class TitanController {
     }
     a.bake(part)
   }
+  kneel = 0
+  fall = 0
   reset() {
+    this.kneel = this.fall = 0
     this.root.position.setScalar(0)
     this.root.rotation.y = 0
     this.wave.reset()
@@ -246,7 +249,8 @@ export class TitanController {
     this.root.position.y = wave.index === 3 ? 0.38 * windup - 0.24 * pulse : 0
     this.root.position.z = 11 * Math.sin(t * 0.044)
     this.pelvis.position.set(0.31 * rock, 13.2 - 0.12 * rock * rock, 0)
-    this.pelvis.rotation.y = 0.048 * rock
+    this.pelvis.rotation.set(0, 0.048 * rock, 0)
+    this.head.rotation.x = this.head.rotation.z = 0
     this.torso.rotation.set(0.058 * breath, 0.068 * Math.sin(t * 0.47) + tremor * 0.16, -0.02 * rock)
     this.torso.rotation.x += 0.038 * windup
     this.torso.rotation.z +=
@@ -280,6 +284,26 @@ export class TitanController {
     for (const core of this.weakPoints)
       core.scale.setScalar(core.userData.size * (1 + 0.1 * Math.sin(t * 3) + windup * 1.1 + pulse))
     if (ai) pose(ai)
+    if (this.kneel || this.fall) {
+      const k = this.kneel,
+        f = this.fall,
+        blend = T.MathUtils.lerp
+      this.pelvis.position.y = blend(this.pelvis.position.y, 7.3 - 3.55 * f, k)
+      this.pelvis.rotation.x = f * 1.57
+      this.torso.rotation.x = blend(this.torso.rotation.x, 0.29 * (1 - f), k)
+      this.torso.rotation.z *= 1 - f
+      this.neck.rotation.x *= 1 - f
+      this.head.rotation.y += 0.88 * f
+      for (const b of this.sides) {
+        b.thigh.rotation.x = blend(b.thigh.rotation.x, -1.08 * (1 - f), k)
+        b.knee.rotation.x = blend(b.knee.rotation.x, 2.1 * (1 - f), k)
+        b.shin.rotation.x *= 1 - f
+        b.foot.rotation.x = blend(b.foot.rotation.x, -0.94, k)
+        b.arm.rotation.z = blend(b.arm.rotation.z, b.s * 1.14, f)
+        b.fore.rotation.x = blend(b.fore.rotation.x, -0.12, f)
+        b.arm.rotation.x *= 1 - f
+      }
+    }
     this.root.updateMatrixWorld(true)
     for (const part of this.parts) {
       part.motion.sample(part, dt, ai?.action?.active ? ai.action.a.id : undefined)

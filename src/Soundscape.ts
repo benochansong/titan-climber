@@ -31,7 +31,29 @@ export class Soundscape {
     }
     this.ctx.resume().catch(() => {})
   }
+  private beat = 0
+  private bar = 0
+  private tempo = 0
+  music(dt: number, bpm: number, warning: boolean) {
+    this.tempo += (bpm - this.tempo) * (1 - Math.exp(-dt * 3))
+    this.beat -= dt
+    if (!bpm || this.beat > 0 || !this.enabled) return
+    this.beat = 60 / Math.max(65, this.tempo)
+    const n = this.bar++ % 8,
+      g = warning ? 0.13 : 0.48
+    this.sound(n % 2 ? 105 : 72, 0.43, g)
+    this.sound(260, 0.22, g * 0.5, true)
+    this.sound([110, 165, 147, 130, 110, 165, 196, 147][n], 1.22, g * 0.34)
+    if (bpm > 90) this.sound(560, 0.22, g * 0.28, true, this.beat / 2)
+    if (bpm > 120) this.sound(220 + (n % 3) * 55, 0.52, g * 0.34, false, this.beat * 0.75)
+    if (bpm > 145) this.sound(96, 0.3, g * 0.74, false, this.beat * 0.5)
+  }
+  fanfare(legend: boolean) {
+    const notes = legend ? [220, 330, 440, 554, 660, 880, 1108] : [196, 294, 392, 494, 588]
+    notes.forEach((hz, i) => this.sound(hz, 1.22, 0.48, false, i * 0.165))
+  }
   reset() {
+    this.beat = this.bar = this.tempo = 0
     for (const src of this.voices) src.stop()
     this.voices.clear()
     this.pulse = this.breath = 0

@@ -201,7 +201,7 @@ export class DestructionSystem {
     )
   }
   private available() {
-    return this.ai.selector.library.flatMap((a) =>
+    return this.ai.selector.pool.flatMap((a) =>
       [-1, 1].filter((s) => this.ai.body.allowed(a.id, s)).map((s) => (s === 1 ? 'R ' : 'L ') + a.id),
     )
   }

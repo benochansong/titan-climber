@@ -250,10 +250,70 @@ export const guardian = {
     chain: true,
   },
 } satisfies Record<string, Setup>
-export type AttackId = keyof typeof guardian
+export const finalPatterns = {
+  DESPERATE_SHAKE: {
+    name: '최후의 몸부림',
+    targets: { LOWER_BODY: 99, UPPER_BODY: 116, HEAD: 238, GRAPPLING: 76 },
+    joint: 'Torso',
+    kind: 'shake',
+    time: [1.65, 1.8, 0.62, 3.6, 12],
+    effect: [0, 45, 9, 0.52],
+    area: [32, 0, 42, 0, -1],
+    cue: 'roar',
+    hint: '공격을 멈추고 Ctrl 저항',
+  },
+  CORE_SURGE: {
+    name: '최종 핵 폭주',
+    targets: { HEAD: 142, AIRBORNE: 86, GRAPPLING: 96 },
+    joint: 'Head',
+    kind: 'defense',
+    time: [2.1, 1.1, 0.42, 3.9, 14],
+    effect: [25, 32, 4, 0.16],
+    area: [22, 20, 40, 3.65, -1],
+    cue: 'roar',
+    hint: '핵에서 4m 이상 이탈하거나 회피',
+  },
+  LAST_GUARDIAN: {
+    name: '최후의 수호',
+    targets: { HEAD: 95, UPPER_BODY: 78 },
+    joint: 'Hand',
+    kind: 'contact',
+    time: [1.58, 1.34, 0.53, 3.2, 10],
+    effect: [28, 36, 6, 0.18],
+    area: [18, 16, 38, 2.3, -1],
+    cue: 'trail',
+    hint: '손바닥 궤적을 벗어나 반격',
+    chain: true,
+  },
+  COLLAPSING_TITAN: {
+    name: '낙석 쇄도',
+    targets: { GROUND: 91, LOWER_BODY: 82, UPPER_BODY: 79, HEAD: 103, GRAPPLING: 70 },
+    joint: 'Chest',
+    kind: 'defense',
+    time: [1.9, 2.2, 0.31, 3.5, 13],
+    effect: [19, 23, 3, 0.1],
+    area: [30, 0, 40, 2.8, -1],
+    cue: 'fracture',
+    hint: '주황색 낙석 범위를 벗어나세요',
+  },
+  FINAL_ROAR: {
+    name: '최후의 포효',
+    targets: { GROUND: 96, HEAD: 88, LOWER_BODY: 76, UPPER_BODY: 80, GRAPPLING: 105, AIRBORNE: 50 },
+    joint: 'Head',
+    kind: 'quake',
+    time: [1.95, 1.65, 0.37, 3.4, 13],
+    effect: [21, 34, 7, 0.45],
+    area: [28, 0, 42, 18, -1],
+    speed: 18,
+    cue: 'roar',
+    hint: '충격파 점프 · 등반 중 Ctrl',
+    chain: true,
+  },
+} satisfies Record<string, Setup>
+export type AttackId = keyof typeof guardian | keyof typeof finalPatterns
 export const ids = Object.keys(guardian) as AttackId[]
-export const attacks = ids.map((id) => {
-  const a: Setup = guardian[id]
+function defineAttack(id: AttackId) {
+  const a: Setup = { ...guardian, ...finalPatterns }[id]
   const [warning, duration, impact, recovery, cooldown] = a.time,
     [damage, shock, grip, tension] = a.effect,
     [range, min, max, radius, facing] = a.area
@@ -278,9 +338,13 @@ export const attacks = ids.map((id) => {
     animation: id,
     difficulty: behavior,
   }
-})
+}
+export const attacks = ids.map(defineAttack)
+export const missionAttacks = [...attacks, ...(Object.keys(finalPatterns) as AttackId[]).map(defineAttack)]
 export type Attack = (typeof attacks)[number]
 export const combos: AttackId[][] = [
+  ['LAST_GUARDIAN', 'DESPERATE_SHAKE'],
+  ['FINAL_ROAR', 'COLLAPSING_TITAN'],
   ['TITAN_ROAR', 'STONE_STOMP', 'BODY_SHAKE'],
   ['SWEEPING_HAND', 'ARM_WHIP'],
   ['RAMPAGE_CHARGE', 'BODY_SHAKE'],

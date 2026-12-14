@@ -1,3 +1,5 @@
+import { Pressure } from './BossConfig'
+import { missionAttacks } from './TitanAIConfig'
 import { TitanFunction, arms } from './TitanFunction'
 import { Vector3 } from 'three'
 import { attacks, behavior, type Attack, type AttackId, type Zone } from './TitanAIConfig'
@@ -101,6 +103,11 @@ export class Perception {
 export type Choice = { a: Attack; score: number; reason: string; plan?: Plan; side: number; joint: string }
 export class BehaviorSelector {
   body = new TitanFunction()
+  pressure = new Pressure()
+  get pool() {
+    const phase = this.pressure.phase
+    return phase ? missionAttacks.filter((a) => phase.attacks.includes(a.id)) : this.library
+  }
   recent: AttackId[] = []
   cooldown = new Map<AttackId, number>()
   disabled = new Map<string, number>()
@@ -188,7 +195,7 @@ export class BehaviorSelector {
     const r = sense.current!,
       rules = behavior[level]
     this.scores = []
-    for (const a of this.library) {
+    for (const a of this.pool) {
       if (
         (this.cooldown.get(a.id) ?? 0) > time ||
         a.id === this.recent[0] ||
@@ -208,11 +215,12 @@ export class BehaviorSelector {
       )
         c.score += attention * 3
       const body = this.body
+      if (this.pressure.phase && a.kind === 'shake') c.score += this.pressure.tier * 3
       if (
         ((body.chest && r.zone === 'UPPER_BODY') || (body.head && r.zone === 'HEAD')) &&
-        ['SWEEPING_HAND', 'HEAD_THRASH', 'BODY_SHAKE'].includes(a.id)
+        ['LAST_GUARDIAN', 'SWEEPING_HAND', 'HEAD_THRASH', 'BODY_SHAKE'].includes(a.id)
       )
-        c.score += body.guard * 28
+        c.score += body.guard * 28 * this.pressure.guard
       if (body.knees === 2 && arms.has(a.id)) c.score += 18
       c.score *= 0.5 + 0.5 * body.force(a.id, c.side)
       const learned = sense.bias(a, r) * rules.learn

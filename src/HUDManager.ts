@@ -73,7 +73,11 @@ export class HUDManager {
             ? '거인의 충격'
             : '환경 피해'
     text('record', (dead ? '사망 원인 · ' + reason + '\n' : '') + p.survival.score.summary())
-    el('start').querySelector('span')!.textContent = paused ? '계속하기' : dead ? '재도전' : '게임 시작'
+    el('start').querySelector('span')!.textContent = paused
+      ? '계속하기'
+      : dead
+        ? '재도전'
+        : '자유 등반 · 훈련'
   }
   update(p: PlayerController, ai?: import('./TitanAIController').TitanAIController) {
     const s = p.survival,

@@ -66,9 +66,9 @@ export function pose(ai: TitanAIController) {
     foot = deep || id === 'STONE_STOMP'
   const spin = id === 'TITAN_SPIN',
     fist = id === 'TITAN_FIST',
-    sweep = id === 'SWEEPING_HAND',
+    sweep = id === 'SWEEPING_HAND' || id === 'LAST_GUARDIAN',
     whip = id === 'ARM_WHIP'
-  const whole = id === 'BODY_SHAKE',
+  const whole = id === 'BODY_SHAKE' || id === 'DESPERATE_SHAKE',
     kneel = id === 'KNEEL_AND_RISE'
   const terrain = !!x?.choice.plan
   const turns = spin ? s * (Math.PI * 2 * smooth(u, 0, 1) - 0.52 * snap) : 0
@@ -109,12 +109,15 @@ export function pose(ai: TitanAIController) {
     torso.rotation.x += n.z * 0.082 * (blend - snap)
     torso.rotation.z -= n.x * 0.052 * (blend - snap)
   }
+  if (id === 'CORE_SURGE') head.rotation.x -= 0.34 * snap
+  if (id === 'COLLAPSING_TITAN') torso.rotation.x += 0.19 * swing
+  if (id === 'DESPERATE_SHAKE') head.rotation.z += 0.36 * tremor
   if (whole) {
     torso.rotation.z += 0.116 * tremor
     torso.rotation.y += 0.16 * Math.sin(4 * Math.PI * u) * swing
   }
   if (spin) torso.rotation.y += s * 0.35 * swing
-  if (id === 'TITAN_ROAR') {
+  if (id === 'TITAN_ROAR' || id === 'FINAL_ROAR') {
     neck.rotation.x -= 0.39 * blend
     torso.rotation.x += 0.19 * snap - 0.14 * blend + 0.023 * Math.sin(40 * u) * swing
   }
@@ -162,7 +165,16 @@ export function pose(ai: TitanAIController) {
     ankle.position.y = -5.1 + 0.08 * walk * walk
     const attackArm = chosen && (sweep || whip || fist)
     const limit =
-      attackArm || terrain || charge || kneel || spin || whole || deep || breaker || id === 'TITAN_ROAR'
+      attackArm ||
+      terrain ||
+      charge ||
+      kneel ||
+      spin ||
+      whole ||
+      deep ||
+      breaker ||
+      id === 'TITAN_ROAR' ||
+      id === 'FINAL_ROAR'
         ? blend
         : 0
     arm.scale.y = MathUtils.lerp(arm.scale.y, 1, limit)
@@ -202,7 +214,7 @@ export function pose(ai: TitanAIController) {
         goal.applyAxisAngle(up, x.yaw).add(x.origin)
       } else {
         goal.copy(x.aim).sub(x.origin).applyAxisAngle(up, -x.yaw)
-        goal.y = MathUtils.clamp(goal.y, 14, 26) + 3.8 - 8 * smooth(u, 0, 1)
+        goal.y = MathUtils.clamp(goal.y, 14, id === 'LAST_GUARDIAN' ? 31 : 26) + 3.8 - 8 * smooth(u, 0, 1)
         goal.x += s * (1.7 - 4 * u)
         goal.z = Math.max(4.8, goal.z + 1)
         goal.applyAxisAngle(up, x.yaw).add(x.origin)

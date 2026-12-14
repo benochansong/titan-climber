@@ -165,8 +165,19 @@ export class CombatSystem {
     this.p.climb.limbs.busyHands = 0
     this.p.survival.combatSpeed = 1
   }
-  reset() {
+  ceaseFire() {
     this.interrupt()
+    this.drive = 0
+    this.p.survival.overdrive = false
+    this.menu = false
+    this.bombs.length = 0
+    for (const shot of this.shots) {
+      shot.remaining = 0
+      shot.strike = undefined
+    }
+  }
+  reset() {
+    this.ceaseFire()
     this.drive = this.gauge = this.counter = this.freeze = 0
     this.bonus = 1
     this.p.survival.overdrive = false
@@ -184,12 +195,7 @@ export class CombatSystem {
     this.target = this.previous = this.label = this.notice = ''
     this.last = undefined
     this.cooldown.fill(0)
-    this.bombs.length = 0
     this.stock = bomb.stock
-    for (const shot of this.shots) {
-      shot.remaining = 0
-      shot.strike = undefined
-    }
     this.destruction.reset()
   }
   equip(index: number) {
@@ -644,6 +650,7 @@ export class CombatSystem {
   }
   private detonate(dt: number) {
     for (let j = this.bombs.length - 1; j >= 0; j--) {
+      if (!this.p.health.value) break
       const b = this.bombs[j],
         h = b.hit
       const loose = h.panel && this.damage.get(h.panel).detached

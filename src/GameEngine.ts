@@ -1,3 +1,6 @@
+import { BossEncounterSystem } from './BossEncounter'
+import { HuntStage } from './HuntStage'
+import { HuntUI } from './HuntUI'
 import { FractureFX } from './FractureFX'
 import { IntegrityHUD } from './IntegrityHUD'
 import { CombatSystem } from './CombatSystem'
@@ -56,6 +59,10 @@ export class GameEngine {
     () => this.mode === 'play',
     () => (this.combat.menu ? this.armory(false) : this.change('pause')),
     (k) => {
+      if (this.hunt.active) {
+        if (k === 'F3' && this.debug) this.hunt.tainted = true
+        if (!this.hunt.fighting) return
+      }
       if (k === 'Tab') {
         this.armory(!this.combat.menu)
         return
@@ -103,6 +110,9 @@ export class GameEngine {
   debug: DebugManager | null = import.meta.env.DEV
     ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai, this.combat)
     : null
+  hunt = new BossEncounterSystem(this.combat)
+  stage = new HuntStage(this)
+  mission = new HuntUI(this)
   private last = 0
   private accumulator = 0
   private step = 1 / config.fixedHz
@@ -164,13 +174,22 @@ export class GameEngine {
     settings()
     el('home').onclick = () => this.change('title')
     el('start').onclick = () => this.change('play', this.mode !== 'pause')
-    el('again').onclick = () => this.change('play', true)
+    el('again').onclick = () => this.change('play', true, this.hunt.active, this.hunt.active)
     this.titan.showcase(true)
     this.player.model.root.visible = false
     this.view.intro()
     this.renderer.setAnimationLoop(this.frame)
   }
-  change(mode: Mode, restart = false) {
+  change(mode: Mode, restart = false, mission = false, retry = false) {
+    this.mission.hide()
+    if (mode === 'pause') this.hunt.pause()
+    if (mode === 'play' && !restart) this.hunt.resume()
+    if (mode === 'title' || restart) {
+      this.stage.reset()
+      this.hunt.close()
+      this.view.threat = 0
+    }
+    if (mode === 'play') this.mission.persist()
     this.debug?.close()
     this.combat.menu = false
     el('arsenal').hidden = true
@@ -212,6 +231,10 @@ export class GameEngine {
       if (this.drills.active) for (const o of this.terrain.objects) o.mesh.layers.disable(0)
       else this.ai.reset()
       this.practice.start(Math.max(0, lesson - 8), this.view)
+      if (mission) {
+        this.combat.equip(this.mission.weapon)
+        this.hunt.begin(retry)
+      }
       this.combatHUD.update()
       this.rope.update(0)
     }
@@ -230,6 +253,7 @@ export class GameEngine {
       this.sound.pause()
     }
     this.hud.menu(mode, this.player)
+    el('hunt').hidden = mode !== 'title'
   }
   private footstep = (p: import('three').Vector3) => {
     this.world.burst(p)
@@ -250,6 +274,14 @@ export class GameEngine {
     this.accumulator += dt
     while (this.accumulator + 1e-9 >= this.step) {
       this.accumulator -= this.step
+      if (this.hunt.active && !this.hunt.fighting) {
+        this.stage.step(this.step)
+        if (this.hunt.state === 'RESULT_SCREEN') {
+          this.mission.finish()
+          break
+        }
+        continue
+      }
       const clock = this.step * (this.debug?.speed ?? 1)
       if (this.drills.active) this.titan.update(clock, this.footstep)
       else {
@@ -276,7 +308,14 @@ export class GameEngine {
       this.view.update(this.step, this.player, this.input)
       this.input.consume()
       this.world.update(this.step)
-      if (this.player.state === 'DEAD') {
+      if (this.hunt.active) {
+        this.hunt.resolve(this.step)
+        if (this.hunt.state === 'GAME_OVER') {
+          this.mission.finish()
+          break
+        }
+        if (this.hunt.fighting) this.stage.battle()
+      } else if (this.player.state === 'DEAD') {
         this.rope.update(0)
         if (this.drills.active) this.change('play', true)
         else this.change('dead')
@@ -295,11 +334,13 @@ export class GameEngine {
     } else if (this.mode === 'play') {
       const delta =
         dt *
-        (this.player.hook.slow > 0
-          ? grapple.slow
-          : !this.view.reduced && this.combat.destruction.slow > 0
-            ? 0.48
-            : 1)
+        (this.hunt.active && !this.hunt.fighting
+          ? 1
+          : this.player.hook.slow > 0
+            ? grapple.slow
+            : !this.view.reduced && this.combat.destruction.slow > 0
+              ? 0.48
+              : 1)
       const stop = this.view.reduced ? 0 : Math.min(this.combat.freeze, delta)
       this.combat.freeze = Math.max(0, this.combat.freeze - delta)
       this.advance(delta - stop)
@@ -310,7 +351,9 @@ export class GameEngine {
         this.hookHUD.update(this.player, this.view)
         this.combatHUD.update()
         el('lesson').textContent = this.practice.label || this.drills.label
-        this.sound.tick(dt, this.player)
+        if (!this.hunt.active || this.hunt.fighting || this.hunt.state === 'ESCAPE_SEQUENCE')
+          this.sound.tick(dt, this.player)
+        this.mission.update(dt)
       }
       this.debug?.update(ms)
     }

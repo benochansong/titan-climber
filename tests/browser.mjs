@@ -1,3 +1,4 @@
+import { huntBrowser } from './huntBrowser.mjs'
 import { destructionBrowser } from './destructionBrowser.mjs'
 import { combatBrowser } from './combatBrowser.mjs'
 import { chromium } from 'playwright-core'
@@ -460,6 +461,7 @@ try {
   })
   console.log('5 min simulation', memory)
   assert.deepEqual(memory[0], memory[1])
+  await huntBrowser(page, shot)
   const built = await preview({ preview: { host: '127.0.0.1', port: 5281 } })
   try {
     await page.goto(built.resolvedUrls.local[0])

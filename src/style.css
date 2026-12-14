@@ -83,7 +83,7 @@ h1 {
   filter: drop-shadow(0 5px 7px #080b1166);
 }
 #subtitle {
-  margin: 5% 0 14%;
+  margin: 4% 0 7%;
   font-size: clamp(15px, 2.6vh, 31px);
   letter-spacing: 0.55em;
   padding-left: 0.55em;
@@ -118,7 +118,8 @@ button {
 button svg {
   width: 1.22em;
 }
-#start,
+#hunt,
+.stopped #start,
 #close {
   background: linear-gradient(110deg, #d99c48, #ffdb91 50%, #e6ac55);
   color: #231d14;
