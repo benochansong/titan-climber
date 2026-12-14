@@ -102,6 +102,11 @@ export function finalPilot(g, id) {
     cut('Chest')
     cut('Primary')
     if (h.boss.id === 'god') {
+      // Heal during the transformation, before leaving the last rest point.
+      if (p.health.value < 50 && p.survival.bag.stock[0]) {
+        i.item = 0
+        i.use = true
+      }
       tick(420)
       walk('Head')
       walk(g.beast.t.anchors.filter((a) => a.owner === 'Head').at(-1).id)

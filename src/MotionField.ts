@@ -219,7 +219,8 @@ export class MotionField {
       add(0, 181, 53)
       add(0, 165, 78, true, 9)
       for (let n = 0; n < 3; n++) {
-        add(0, 202 - n * 2, 30 + n * 26)
+        // Keep the first lip within a descending reel arc even at the low point of the crown.
+        add(0, 199 - n * 2, 22 + n * 26)
         const d = this.decks.at(-1)!
         d.anchor.local.set(0, 2, -5)
         d.anchor.localNormal.set(0, 0.34, -0.94).normalize()

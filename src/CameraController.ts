@@ -34,7 +34,7 @@ export class CameraController {
   track(p: PlayerController, point: Vector3) {
     const v = this.dest.subVectors(point, p.position)
     this.yaw = Math.atan2(-v.x, -v.z)
-    this.pitch = Math.atan2(v.y - 1.5, Math.hypot(v.x, v.z))
+    this.pitch = Math.atan2(v.y - (p.climb.active ? 0.32 : 1.5), Math.hypot(v.x, v.z))
     this.update(1, p, new Controls())
   }
   intro() {
@@ -62,8 +62,9 @@ export class CameraController {
         ((n.y > 0.66 ? -0.74 : p.climb.resting ? -0.36 : p.height > 18 ? -0.14 : 0.09) - this.pitch) *
         (1 - Math.exp(-dt * 2.3))
     }
+    // A descending attachment (especially the collapsing crown) is not a free fall.
     this.autoPitch +=
-      ((p.velocity.y < -6 && !input.aim && !h.rescue && !flight ? -0.35 : 0) - this.autoPitch) *
+      ((!climbing && p.velocity.y < -6 && !input.aim && !h.rescue && !flight ? -0.35 : 0) - this.autoPitch) *
       (1 - Math.exp(-dt * 4))
     const pitch = MathUtils.clamp(this.pitch + this.autoPitch, -1.33, 1.38)
     this.range +=

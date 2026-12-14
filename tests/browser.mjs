@@ -6,7 +6,7 @@ import { createServer, preview } from 'vite'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 await mkdir('.test', { recursive: true })
-const server = await createServer({ server: { host: '127.0.0.1', port: 5278 } })
+const server = await createServer({ server: { host: '127.0.0.1', port: 5278, watch: null, hmr: false } })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
