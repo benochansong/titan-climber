@@ -1,5 +1,5 @@
 export const difficulties = {
-  NOVICE: { drain: 0.65, recovery: 1.4, damage: 0.6, shock: 0.58, window: 1.45, stock: [2, 2, 1, 1] },
+  NOVICE: { drain: 0.6, recovery: 1.5, damage: 0.6, shock: 0.58, window: 1.45, stock: [2, 2, 1, 1] },
   NORMAL: { drain: 1, recovery: 1, damage: 1, shock: 1, window: 1, stock: [2, 2, 1, 1] },
   VETERAN: { drain: 1.25, recovery: 0.85, damage: 1.2, shock: 1.18, window: 0.84, stock: [2, 2, 1, 1] },
   NIGHTMARE: { drain: 1.5, recovery: 0.7, damage: 1.5, shock: 1.39, window: 0.65, stock: [1, 1, 1, 0] },

@@ -218,7 +218,7 @@ export class Creature extends CreatureRig {
         'ABYSS_VORTEX',
       ] as const
       const power = legacy[this.inheritance % 7]
-      if (ai.force(power)) {
+      if ((ai.selector.cooldown.get(power) ?? 0) <= ai.time && ai.force(power)) {
         this.inheritance++
         return
       }

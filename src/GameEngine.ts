@@ -68,6 +68,14 @@ export class GameEngine {
     () =>
       this.combat.menu && document.hasFocus() && !document.hidden ? this.armory(false) : this.change('pause'),
     (k) => {
+      if (this.combat.menu) {
+        if (k === 'Tab') this.armory(false)
+        else if (this.input.equip >= 0) {
+          this.combat.equip(this.input.equip)
+          this.armory(false)
+        }
+        return
+      }
       if (this.hunt.fighting && k === 'Enter') this.mission.nextLesson()
       if (this.hunt.active && this.hunt.fighting && k === 'Digit5') {
         this.field?.use()
@@ -80,13 +88,6 @@ export class GameEngine {
       }
       if (k === 'Tab') {
         this.armory(!this.combat.menu)
-        return
-      }
-      if (this.combat.menu) {
-        if (this.input.equip >= 0) {
-          this.combat.equip(this.input.equip)
-          this.armory(false)
-        }
         return
       }
       if (
@@ -261,6 +262,7 @@ export class GameEngine {
     if (mode === 'play') this.mission.persist()
     this.debug?.close()
     this.combat.menu = false
+    document.body.classList.remove('selecting')
     el('arsenal').hidden = true
     if (mode === 'pause') this.combat.cancelCharge()
     this.mode = mode

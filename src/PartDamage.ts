@@ -254,7 +254,6 @@ export class PartDamage {
       (seen.size && !s.burst && s.weapon !== 'BOMB' && !(s.weapon === 'HAMMER' && s.charged))
     )
       return
-    seen.add(z.id)
     const surface = this.surface(h, opening)
     const weak = surfaces[surface]
     const w = weapons.find((w) => w.id === s.weapon)
@@ -303,6 +302,15 @@ export class PartDamage {
       falloff
     if (!Number.isFinite(multiplier) || multiplier <= 0) return
     const damage = Math.max(1, Math.round(s.base * Math.min(12, multiplier)))
+    if (
+      !Number.isSafeInteger(damage) ||
+      !Number.isFinite(damage * penetration) ||
+      penetration <= 0 ||
+      !Number.isFinite(relative) ||
+      !Number.isFinite(z.damage + damage)
+    )
+      return
+    seen.add(z.id)
     const prev = z.level,
       before = z.durability
     z.damage += damage

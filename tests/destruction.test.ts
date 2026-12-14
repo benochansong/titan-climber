@@ -58,6 +58,22 @@ function setup(level: Difficulty = 'NORMAL') {
   }
   return { p, t, c, d, s, ai, step, ray, hit, get }
 }
+test('invalid multipliers and overflow cannot damage a part or consume a valid contact', () => {
+  const { hit, get } = setup()
+  const z = get('Chest')
+  for (const options of [
+    { base: Infinity },
+    { base: Number.MAX_VALUE, scale: 8, penetration: 0.1 },
+    { scale: NaN },
+    { penetration: -1 },
+    { counter: Infinity },
+  ]) {
+    assert.equal(hit('Chest', options), undefined)
+    assert.equal(z.fraction, 1)
+  }
+  assert.ok(hit('Chest'))
+  assert.equal(hit('Chest'), undefined)
+})
 test('five plates share 600 capacity, separate left/right, first visible surface, six penetration factors exactly once', () => {
   const { d, hit, get } = setup()
   assert.equal(
