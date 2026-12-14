@@ -1,3 +1,5 @@
+import { ids, type AttackId } from './TitanAIConfig'
+import type { TitanAIController } from './TitanAIController'
 import * as T from 'three'
 import { PlayerController } from './PlayerController'
 import type { CameraController } from './CameraController'
@@ -15,6 +17,7 @@ export class DebugManager {
   private group = new T.Group()
   private buffer: T.BufferAttribute
   private colors: T.BufferAttribute
+  private shapes = new T.Group()
   private panel = document.createElement('div')
   private temp = new T.Vector3()
   private anchor = document.createElement('select')
@@ -26,6 +29,7 @@ export class DebugManager {
     private p: PlayerController,
     private view: CameraController,
     private input: Controls,
+    private ai: TitanAIController,
   ) {
     scene.add(this.group)
     this.group.visible = false
@@ -39,7 +43,16 @@ export class DebugManager {
       new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
     )
     lines.frustumCulled = false
-    this.group.add(lines)
+    this.group.add(lines, this.shapes)
+    const wire = new T.SphereGeometry(1, 9, 7)
+    const mat = new T.MeshBasicMaterial({
+      color: 0xff9955,
+      wireframe: true,
+      depthTest: false,
+      transparent: true,
+    })
+    for (let j = 0; j < ai.hitboxes.spheres.length + 1; j++) this.shapes.add(new T.Mesh(wire, mat))
+    this.shapes.visible = false
     for (const mesh of p.collision.feet) this.group.add(new T.BoxHelper(mesh))
     const panel = this.panel,
       s = p.survival
@@ -56,6 +69,9 @@ export class DebugManager {
       panel.append(b)
     }
     for (const [label, change] of Object.entries({
+      AI_SPEED: (v: number) => (ai.speed = 0.25 + v * 0.015),
+      AI_POWER: (v: number) => (ai.strength = v / 50),
+      WARNING: (v: number) => (ai.warningScale = 0.5 + v / 100),
       HP: (v: number) => (s.health.value = v),
       GRIP: (v: number) => s.adjustGrip(v - s.grip.value),
       ENERGY: (v: number) => (s.energy = v),
@@ -69,7 +85,8 @@ export class DebugManager {
       const range = document.createElement('input'),
         row = document.createElement('label')
       range.type = 'range'
-      range.value = label === 'FATIGUE' ? '0' : '100'
+      range.value =
+        label === 'FATIGUE' ? '0' : ['WARNING', 'AI_SPEED', 'AI_POWER'].includes(label) ? '50' : '100'
       range.oninput = () => change(Number(range.value))
       row.append(label, range)
       panel.append(row)
@@ -82,7 +99,26 @@ export class DebugManager {
     mode.onchange = () => (s.difficulty = mode.value as Difficulty)
     mode.value = s.difficulty
     panel.append(mode)
-    for (let i = 0; i < 4; i++) btn('패턴 ' + 'ABCD'[i], () => s.wave.trigger(i))
+    const attack = document.createElement('select')
+    for (const id of ids) attack.add(new Option(id))
+    panel.append(attack)
+    const force = (id: AttackId) => {
+      if (ai.state === 'DORMANT') return
+      if (ai.action) ai.stagger(0)
+      if (!ai.force(id)) attack.title = '경로 없음'
+    }
+    btn('공격 실행', () => force(attack.value as AttackId))
+    btn('AI 자동 전환', () => (ai.automatic = !ai.automatic))
+    btn('충돌 영역', () => (this.shapes.visible = !this.shapes.visible))
+    btn('절벽 충돌', () => force('BACK_SLAM'))
+    btn('갈고리 방해', () => force('GRAPPLE_BREAKER'))
+    btn('균형 상실', () => ai.stagger())
+    for (let i = 0; i < 4; i++)
+      btn('패턴 ' + 'ABCD'[i], () =>
+        ai.state === 'DORMANT'
+          ? s.wave.trigger(i)
+          : force((['BODY_SHAKE', 'TITAN_SPIN', 'ARM_WHIP', 'STONE_STOMP'] as const)[i]),
+      )
     btn('에너지 ∞', () => (this.infiniteEnergy = !this.infiniteEnergy))
     btn('로프 파손', () => p.hook.release(false, true))
     btn('지점 중단', () => {
@@ -115,7 +151,7 @@ export class DebugManager {
     btn('악력 ∞', () => (this.infinite = !this.infinite))
     btn('거인 정지', () => this.key('KeyT'))
     btn('거인 속도', () => this.key('KeyY'))
-    btn('관절 회전', () => s.wave.trigger(1))
+    btn('관절 회전', () => (ai.state === 'DORMANT' ? s.wave.trigger(1) : force('KNEEL_AND_RISE')))
     btn('카메라 검사', () => (this.view.yaw += Math.PI * 0.5))
   }
   private goto(idx: number) {
@@ -133,6 +169,9 @@ export class DebugManager {
     this.group.visible = this.infinite = this.p.health.invincible = false
     this.speed = 1
     this.infiniteEnergy = false
+    this.ai.automatic = true
+    this.ai.strength = this.ai.speed = this.ai.warningScale = 1
+    this.shapes.visible = false
     this.history = 0
     for (const a of this.disabled) a.connectable = true
     this.disabled.clear()
@@ -201,7 +240,60 @@ export class DebugManager {
     ;(this.group.children[0] as T.LineSegments).geometry.setDrawRange(0, i)
     this.colors.needsUpdate = this.buffer.needsUpdate = true
     for (const obj of this.group.children) if (obj instanceof T.BoxHelper) obj.update()
+    const ai = this.ai,
+      x = ai.action,
+      hb = ai.hitboxes
+    if (this.shapes.visible)
+      this.shapes.children.forEach((shape, j) => {
+        shape.visible = j < hb.count || (j === hb.spheres.length && hb.radius > 0)
+        if (!shape.visible) return
+        const box = hb.spheres[j]
+        if (box) {
+          shape.position.copy(box.point)
+          shape.scale.setScalar(box.radius)
+        } else {
+          shape.position.copy(hb.ground)
+          shape.scale.set(hb.radius, 0.15, hb.radius)
+        }
+      })
     el('debug').textContent = [
+      s.difficulty + ' · ' + ai.state + ' · AUTO ' + ai.automatic,
+      (ai.sense.current?.zone ?? 'SEARCH') +
+        ' ' +
+        (ai.sense.current?.range.toFixed(1) ?? '?') +
+        'm · fatigue ' +
+        ai.fatigue.toFixed(1),
+      x?.a.id + ' · ' + (x?.choice.plan?.wall.id ?? x?.choice.joint ?? '—'),
+      x?.choice.reason,
+      x &&
+        'reach ' +
+          x.a.range +
+          'm · radius ' +
+          x.a.radius +
+          ' · active ' +
+          x.activeTime.toFixed(2) +
+          '/' +
+          x.a.duration +
+          ' · CD ' +
+          ((ai.selector.cooldown.get(x.a.id) ?? 0) - ai.time).toFixed(1),
+      ai.selector.scores
+        .slice(0, 3)
+        .map((c) => c.a.id + ' ' + Math.round(c.score))
+        .join(' / '),
+      ...ai.titan.parts
+        .map(
+          (j) =>
+            j.name +
+            ' ' +
+            j.motion.acceleration.length().toFixed(0) +
+            ' m/s² · ' +
+            j.motion.impact.toFixed(2),
+        )
+        .reduce<string[]>((lines, s, i) => {
+          if (i % 2) lines[lines.length - 1] += ' | ' + s
+          else lines.push(s)
+          return lines
+        }, []),
       h.equipment + ' / ' + (h.anchor?.id ?? h.aim.status),
       'Rope ' +
         h.rope.length.toFixed(2) +

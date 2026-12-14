@@ -15,6 +15,7 @@ export class RopePhysics {
   payout = false
   blocked = 0
   bend = new Vector3()
+  transfer = 0
   forceScale = 1
   gravity: number = config.player.gravity
   private normal = new Vector3()
@@ -102,7 +103,9 @@ export class RopePhysics {
       v.y = Math.max(0, v.y)
     }
     p.collision.constrain(x)
+    const pull = this.taut ? Math.min(95, Math.max(0, -a.acceleration.dot(n)) * this.transfer) : 0
     const force =
+      pull +
       (this.taut ? Math.max(impulse, tangentialSq / this.length) + Math.max(0, -this.rate) * 1.2 : 0) +
       (this.blocked > 0 ? 65 : 0) +
       impact * 5

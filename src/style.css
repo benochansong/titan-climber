@@ -633,3 +633,45 @@ dialog label {
     bottom: 13%;
   }
 }
+#attack {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, #100f10dc 17% 83%, transparent);
+  padding: 9px 44px 11px;
+  text-align: center;
+  min-width: 230px;
+  max-width: 70vw;
+  color: #ffc186;
+}
+#attack b {
+  font-size: clamp(15px, 2.55vh, 23px);
+  letter-spacing: 0.055em;
+}
+#response {
+  display: block;
+  color: #fff1d5;
+  font-size: 14px;
+  margin: 4px auto 10px;
+}
+#countdown {
+  height: 3px;
+  --color: #ff9463;
+}
+#attack.safe {
+  color: #a4ffe2;
+}
+#attack.safe #countdown {
+  --color: #93fbd7;
+}
+#debug {
+  top: 12%;
+  max-height: 85vh;
+  overflow: auto;
+  max-width: 39vw;
+  font-size: 11px;
+}
+#tools select {
+  max-width: 100%;
+}

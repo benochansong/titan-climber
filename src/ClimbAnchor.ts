@@ -23,6 +23,7 @@ export class ClimbAnchor {
   readonly normal = new Vector3()
   readonly tangent = new Vector3()
   readonly velocity = new Vector3()
+  readonly acceleration = new Vector3()
   readonly previous = new Vector3()
   readonly holds: Vector3[]
   active = true
@@ -73,7 +74,9 @@ export class ClimbAnchor {
     this.world.copy(this.local).applyMatrix4(this.part.matrixWorld)
     this.normal.copy(this.localNormal).transformDirection(this.part.matrixWorld)
     this.tangent.crossVectors(up, this.normal).normalize()
+    this.acceleration.copy(this.velocity).negate()
     this.velocity.subVectors(this.world, this.previous).multiplyScalar(dt > 0 ? 1 / dt : 0)
+    this.acceleration.add(this.velocity).multiplyScalar(dt > 0 ? 1 / dt : 0)
   }
   connect(other: ClimbAnchor, jump = false) {
     this.neighbors.add(other)

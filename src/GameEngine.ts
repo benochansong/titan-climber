@@ -1,3 +1,6 @@
+import { TitanEffects } from './TitanEffects'
+import { TitanAIController } from './TitanAIController'
+import { TitanEnvironment } from './TitanEnvironment'
 import { RopeRenderer } from './RopeRenderer'
 import { GrappleHUD } from './GrappleHUD'
 import { GrappleTraining } from './GrappleTraining'
@@ -18,12 +21,15 @@ import { DebugManager } from './DebugManager'
 
 export class GameEngine {
   world = new SceneManager()
+  effects = new TitanEffects(this.world)
   titan = new TitanController()
+  terrain = new TitanEnvironment()
   player = new PlayerController(
     new ClimbingSystem(this.titan.anchors),
-    new CollisionSystem([...this.titan.surfaces, this.world.ruins]),
+    new CollisionSystem([...this.titan.surfaces, this.world.ruins, ...this.terrain.meshes]),
     this.titan.wave,
   )
+  ai = new TitanAIController(this.titan, this.player, this.terrain)
   view = new CameraController()
   hud = new HUDManager()
   rope = new RopeRenderer(this.world.scene, this.player)
@@ -48,12 +54,22 @@ export class GameEngine {
     () => !!this.debug?.visible,
   )
   debug: DebugManager | null = import.meta.env.DEV
-    ? new DebugManager(this.world.scene, this.player, this.view, this.input)
+    ? new DebugManager(this.world.scene, this.player, this.view, this.input, this.ai)
     : null
   private last = 0
   private accumulator = 0
   private step = 1 / config.fixedHz
   constructor() {
+    this.ai.onEvent = (e, _serial, x) => {
+      const pos = x?.struck ? x.center : this.titan.chest.motion.position
+      const distance = pos.distanceTo(this.player.position)
+      this.sound.titan(e, x?.a.cue ?? '', distance)
+      if (e === 'ON_ATTACK_IMPACT' || e === 'ON_ENVIRONMENT_IMPACT') {
+        this.view.shake = Math.min(0.38, (x?.a.heavy ? 0.48 : 0.23) / (1 + distance * 0.035))
+        if (e === 'ON_ENVIRONMENT_IMPACT' || !x?.choice.plan)
+          this.world.burst(x?.a.kind === 'quake' ? this.ai.hitboxes.ground : pos)
+      }
+    }
     this.player.survival.events.subscribe(this.sound.event)
     this.player.survival.events.subscribe((e) => {
       this.drills.event(e, this.player)
@@ -63,7 +79,8 @@ export class GameEngine {
       if (e === 'ROAR' || e === 'HIT') this.view.shake = 0.13
     })
     this.player.climb.limbs.onLand = (p) => this.world.burst(p, false)
-    this.world.scene.add(this.titan.root, this.player.model.root)
+    this.terrain.root.visible = false
+    this.world.scene.add(this.terrain.root, this.titan.root, this.player.model.root)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     const resize = () => {
@@ -93,7 +110,13 @@ export class GameEngine {
     this.mode = mode
     this.input.reset()
     this.accumulator = 0
+    if (mode === 'title' || mode === 'dead' || restart) {
+      this.ai.stop()
+      this.effects.update(this.ai)
+      this.sound.reset()
+    }
     if (mode === 'title') {
+      this.terrain.root.visible = false
       this.player.hook.reset()
       this.rope.update(0)
       this.titan.reset()
@@ -112,6 +135,9 @@ export class GameEngine {
       this.player.model.root.visible = true
       this.view.reset(this.player)
       this.drills.start((el('training') as HTMLSelectElement).selectedIndex, this.player, this.view)
+      this.terrain.root.visible = !this.drills.active
+      if (this.drills.active) for (const o of this.terrain.objects) o.mesh.layers.disable(0)
+      else this.ai.reset()
       this.rope.update(0)
     }
     this.view.reduced = (el('reduce') as HTMLInputElement).checked
@@ -130,14 +156,27 @@ export class GameEngine {
   }
   private footstep = (p: import('three').Vector3) => {
     this.world.burst(p)
-    this.view.shake = 0.086
+    const distance = p.distanceTo(this.player.position)
+    this.view.shake = 0.13 / (1 + distance * 0.05)
+    this.sound.step(distance)
   }
   advance(dt: number) {
     if (this.mode !== 'play') return
     this.accumulator += dt
     while (this.accumulator + 1e-9 >= this.step) {
       this.accumulator -= this.step
-      this.titan.update(this.step * (this.debug?.speed ?? 1), this.footstep)
+      const clock = this.step * (this.debug?.speed ?? 1)
+      if (this.drills.active) this.titan.update(clock, this.footstep)
+      else {
+        this.ai.step(clock, this.footstep)
+        this.effects.update(this.ai)
+      }
+      this.view.threat =
+        this.ai.state === 'ALERT'
+          ? 5
+          : this.ai.action?.active && this.ai.action.a.id === 'RAMPAGE_CHARGE'
+            ? 8
+            : 0
       if (this.debug?.infiniteEnergy) this.player.survival.energy = config.player.energy
       if (this.debug?.infinite) this.player.grip.value = 100
       this.drills.step(this.player, this.input.jump)
@@ -166,7 +205,7 @@ export class GameEngine {
       this.advance(delta)
       this.rope.update(delta)
       if (this.mode === 'play') {
-        this.hud.update(this.player)
+        this.hud.update(this.player, this.ai)
         this.hookHUD.update(this.player, this.view)
         el('lesson').textContent = this.drills.label
         this.sound.tick(dt, this.player)

@@ -52,7 +52,7 @@
         <button id="home" hidden>메인 메뉴</button>
         <button id="again" hidden>처음부터 다시 시작</button>
       </section>
-      <footer><span>PHASE 04</span><b></b>PROTOTYPE</footer>
+      <footer><span>PHASE 05</span><b></b>PROTOTYPE</footer>
       <aside>
         <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
       </aside>
@@ -71,7 +71,8 @@
     </dialog>
     <div id="hud" hidden>
       <header>
-        STONE GUARDIAN <small>암석의 수호자</small><progress id="boss" value="100" max="100"></progress>
+        STONE GUARDIAN <small><span id="threat">암석의 수호자</span></small
+        ><progress id="boss" value="100" max="100"></progress>
       </header>
       <div id="stats"><small id="fatigue"></small></div>
       <div id="altitude">
@@ -84,7 +85,10 @@
       <div id="air"></div>
       <div id="lesson"></div>
       <div id="hint"></div>
-      <div id="warning">LOW GRIP</div>
+      <div id="warning"></div>
+      <div id="attack" hidden>
+        <b id="attackTitle"></b><span id="response"></span><progress id="countdown" max="1"></progress>
+      </div>
       <div id="item"></div>
       <div id="quick">
         WASD 이동　 F 갈고리　 우클릭 조준　 휠 로프　 SPACE 도약　 SHIFT 가속　 E 붙잡기　 ESC 메뉴

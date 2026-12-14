@@ -70,7 +70,7 @@ export class HUDManager {
     text('record', (dead ? '사망 원인 · ' + reason + '\n' : '') + p.survival.score.summary())
     el('start').querySelector('span')!.textContent = paused ? '계속하기' : dead ? '재도전' : '게임 시작'
   }
-  update(p: PlayerController) {
+  update(p: PlayerController, ai?: import('./TitanAIController').TitanAIController) {
     const s = p.survival,
       w = s.wave,
       c = p.climb,
@@ -160,7 +160,84 @@ export class HUDManager {
                     : s.fatigue > 80
                       ? 'EXTREME FATIGUE'
                       : '')
-    text('warning', warning)
+    const x = ai?.action,
+      recovering = x?.done,
+      overload = p.hook.connected && p.hook.rope.load > 0.79
+    const alert = ai?.state === 'ALERT',
+      brace = c.active && x?.a.shock && x.a.kind !== 'contact'
+    const show = !!(x || overload || alert) && !s.crisis
+    text(
+      'threat',
+      ai?.state === 'DORMANT'
+        ? '암석의 수호자'
+        : recovering
+          ? '회복 중'
+          : alert
+            ? 'TITAN ALERT'
+            : x?.a.heavy
+              ? '위험 · 높음'
+              : x
+                ? '위험 · 주의'
+                : '경계 중',
+    )
+    el('attack').hidden = !show
+    if (show) {
+      const side = x?.choice.joint.startsWith('L ')
+        ? '◀ 좌측'
+        : x?.choice.joint.startsWith('R ')
+          ? '우측 ▶'
+          : x?.choice.plan
+            ? '◆ 암벽'
+            : '◆ 전신'
+      const cue = x?.choice.plan
+        ? '◆ 암벽'
+        : x?.a.id === 'RAMPAGE_CHARGE'
+          ? '▲ 정면'
+          : x?.a.kind === 'quake'
+            ? '충격파'
+            : x?.a.id === 'GRAPPLE_BREAKER'
+              ? '갈고리 위험'
+              : side
+      const wait = x?.a.kind === 'contact' && !c.active ? 0 : (x?.a.impact ?? 0)
+      const remaining = x ? wait - x.activeTime : 0
+      const clock = remaining > 0 ? '　' + remaining.toFixed(1) + 's' : ''
+      const defense = brace && x && !x.struck ? 'CTRL  버티기' : x?.a.hint
+      text(
+        'attackTitle',
+        overload
+          ? '⚠  GRAPPLE AT RISK'
+          : recovering
+            ? '◇  OPENING AVAILABLE'
+            : x
+              ? cue + '　·　' + x.a.name + clock
+              : '◆  TITAN ALERT',
+      )
+      text(
+        'response',
+        overload
+          ? '휠 ↓ 연장 · F 해제'
+          : result ||
+              (recovering
+                ? '회복 중 · 지금 등반하세요'
+                : x
+                  ? x.choice.plan
+                    ? x.a.hint
+                    : defense!
+                  : '거인이 당신을 발견했습니다'),
+      )
+      el('attack').classList.toggle('safe', !!recovering && !overload)
+      const bar = el('countdown') as HTMLProgressElement
+      bar.value = overload
+        ? 1
+        : x
+          ? recovering
+            ? 1 - x.recover
+            : remaining > 0
+              ? 1 - remaining / (x.warning + wait)
+              : 1 - x.progress
+          : 1
+    }
+    text('warning', show ? '' : w.combat && !s.crisis && !result && (w.warning || w.active) ? '' : warning)
     text(
       'hint',
       s.crisis
@@ -171,7 +248,7 @@ export class HUDManager {
             : ''
         : c.leap
           ? 'E　공중 붙잡기'
-          : w.warning && c.active
+          : w.warning && c.active && !show
             ? 'CTRL　버티기'
             : a?.kind === 'JUMP' && assist
               ? 'W + SPACE　도약 후 E'

@@ -1,3 +1,5 @@
+import { pose } from './TitanMotion'
+import type { TitanAIController } from './TitanAIController'
 import { ShakePattern } from './ShakePattern'
 import * as T from 'three'
 import { bronze, dark, glow, gold, hot, randomSource, Sculpt, type XYZ } from './art'
@@ -36,12 +38,12 @@ export class TitanController {
     this.parts.push(part)
     return part
   }
-  private pelvis = this.joint(this.root, 'Pelvis', [0, 13.2, 0])
-  private torso = this.joint(this.pelvis, 'Abdomen', [0, 1.45, 0])
-  private chest = this.joint(this.torso, 'Chest', [0, 3.55, 0])
-  private neck = this.joint(this.chest, 'Neck', [0, 6.15, 0])
-  private head = this.joint(this.neck, 'Head', [0, 1.05, 0.23])
-  private sides = [-1, 1].map((s) => {
+  readonly pelvis = this.joint(this.root, 'Pelvis', [0, 13.2, 0])
+  readonly torso = this.joint(this.pelvis, 'Abdomen', [0, 1.45, 0])
+  readonly chest = this.joint(this.torso, 'Chest', [0, 3.55, 0])
+  readonly neck = this.joint(this.chest, 'Neck', [0, 6.15, 0])
+  readonly head = this.joint(this.neck, 'Head', [0, 1.05, 0.23])
+  readonly sides = [-1, 1].map((s) => {
     const side = s < 0 ? 'L' : 'R'
     const shoulder = this.joint(this.chest, side + ' Shoulder', [s * 5.6, 4, 0])
     const arm = this.joint(shoulder, side + ' Arm', [s * 0.75, -0.6, 0])
@@ -210,26 +212,29 @@ export class TitanController {
     a.bake(part)
   }
   reset() {
+    this.root.position.setScalar(0)
+    this.root.rotation.y = 0
     this.wave.reset()
     this.time = 0
     this.update(0)
   }
-  update(dt: number, onStep?: (p: T.Vector3) => void) {
+  update(dt: number, onStep?: (p: T.Vector3) => void, ai?: TitanAIController) {
     for (const part of this.parts) {
       const data = part.surface.userData
       data.previousWorld ??= new T.Matrix4()
       data.previousWorld.copy(part.surface.matrixWorld)
     }
     const wave = this.wave
-    if (!this.preview) wave.tick(dt)
-    const pulse = this.preview ? 0 : wave.pulse
-    const windup = this.preview
-      ? 0
-      : wave.warning
-        ? Math.sin((1.5 - wave.until) * 1.047)
-        : wave.active
-          ? Math.max(0, 1 + wave.until * 3)
-          : 0
+    if (!this.preview && !ai) wave.tick(dt)
+    const pulse = this.preview || ai ? 0 : wave.pulse
+    const windup =
+      this.preview || ai
+        ? 0
+        : wave.warning
+          ? Math.sin((1.5 - wave.until) * 1.047)
+          : wave.active
+            ? Math.max(0, 1 + wave.until * 3)
+            : 0
     const prev = this.time,
       t = (this.time += dt),
       rate = (Math.PI * 2) / config.guardian.strideSeconds
@@ -247,10 +252,12 @@ export class TitanController {
       wave.index === 1 ? pulse * Math.sin(9 * t) * 0.074 : pulse * Math.sin(18 * t) * 0.022
     this.chest.position.y = 3.55 + 0.11 * breath
     this.chest.rotation.y = 0.046 * Math.sin(t * 0.63)
+    this.neck.rotation.z = 0
     this.neck.rotation.x = 0.09 + 0.046 * Math.sin(t * 0.7)
     this.head.rotation.y = 0.22 * Math.sin(t * 0.52)
     for (const { s, thigh, knee, shin, foot, arm, fore, shoulder, hand } of this.sides) {
       const lift = Math.max(0, s * rock) ** 2
+      thigh.rotation.z = 0
       thigh.rotation.x = s * 0.086 * Math.cos(phase) - 0.09 * lift
       knee.rotation.x = 0.065 + 0.17 * lift
       shin.rotation.x = -0.055
@@ -260,6 +267,7 @@ export class TitanController {
       const extension = 1 + 0.98 * low
       arm.scale.y = extension
       hand.scale.y = 1 / extension
+      arm.rotation.y = fore.rotation.y = fore.rotation.z = 0
       arm.rotation.z = s * (0.23 + 0.065 * breath)
       arm.rotation.x = -s * 0.24 * Math.cos(phase) * (1 - low)
       shoulder.rotation.x = 0.07 * Math.sin(phase * s)
@@ -270,9 +278,23 @@ export class TitanController {
     }
     for (const core of this.weakPoints)
       core.scale.setScalar(core.userData.size * (1 + 0.1 * Math.sin(t * 3) + windup * 1.1 + pulse))
+    if (ai) pose(ai)
     this.root.updateMatrixWorld(true)
+    for (const part of this.parts) {
+      part.motion.sample(part, dt, ai?.action?.active ? ai.action.a.id : undefined)
+      // The combat volume owns damage while this joint is part of a strike.
+      const action = ai?.action
+      part.surface.userData.striking =
+        !!action &&
+        !action.done &&
+        (action.a.id === 'RAMPAGE_CHARGE' ||
+          (action.a.kind === 'quake' && action.choice.joint === part.name) ||
+          (action.a.kind === 'contact' &&
+            /Hand|Arm|Forearm/.test(part.name) &&
+            action.choice.joint[0] === part.name[0]))
+    }
     for (const a of this.anchors) a.refresh(dt)
-    if (Math.floor((prev * rate) / Math.PI) !== Math.floor(phase / Math.PI)) {
+    if (!ai && Math.floor((prev * rate) / Math.PI) !== Math.floor(phase / Math.PI)) {
       onStep?.(this.sides[rock > 0 ? 0 : 1].foot.getWorldPosition(new T.Vector3()))
     }
   }

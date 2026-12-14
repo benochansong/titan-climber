@@ -13,7 +13,7 @@ export class CollisionSystem {
   }
   constructor(readonly meshes: T.Mesh[]) {
     this.inner = meshes.filter((m) => !m.userData.perimeter)
-    this.feet = meshes.filter((m) => m.parent?.name.endsWith('Ankle'))
+    this.feet = meshes.filter((m) => m.userData.solid || m.parent?.name.endsWith('Ankle'))
     for (const m of meshes) m.geometry.computeBoundingBox()
   }
   obstruction(from: T.Vector3, to: T.Vector3, margin = 0.03) {
@@ -79,7 +79,7 @@ export class CollisionSystem {
         .normalize()
       v.addScaledVector(this.dir, dt * 20)
     }
-    return speed
+    return mesh.userData.striking ? 0 : speed
   }
   constrain(p: T.Vector3) {
     const d = Math.hypot(p.x, p.z)
@@ -88,6 +88,7 @@ export class CollisionSystem {
       p.z *= config.arenaRadius / d
     }
     for (const m of this.feet) {
+      if (m.layers.mask === 0) continue
       const b = this.box
         .copy(m.geometry.boundingBox!)
         .applyMatrix4(m.matrixWorld)

@@ -1,6 +1,7 @@
 import type { SurvivalEvent } from './SurvivalEvents'
 import type { PlayerController } from './PlayerController'
 export class Soundscape {
+  private voices = new Set<AudioScheduledSourceNode>()
   private ctx?: AudioContext
   private master?: GainNode
   private noise?: AudioBuffer
@@ -31,6 +32,8 @@ export class Soundscape {
     this.ctx.resume().catch(() => {})
   }
   reset() {
+    for (const src of this.voices) src.stop()
+    this.voices.clear()
     this.pulse = this.breath = 0
     if (this.ctx && this.wind) this.wind.gain.setValueAtTime(0, this.ctx.currentTime)
   }
@@ -54,13 +57,39 @@ export class Soundscape {
     amp.gain.linearRampToValueAtTime(volume, time + duration * (noise ? 0.35 : 0.07))
     amp.gain.exponentialRampToValueAtTime(0.0001, time + duration)
     src.connect(filter).connect(amp).connect(this.master)
+    this.voices.add(src)
     src.start(time)
     src.stop(time + duration)
     src.onended = () => {
+      this.voices.delete(src)
       src.disconnect()
       filter.disconnect()
       amp.disconnect()
     }
+  }
+  step(distance: number) {
+    this.sound(67, 0.55, 0.7 / (1 + distance * 0.055))
+    this.sound(240, 0.38, 0.72 / (1 + distance * 0.055), true)
+  }
+  titan(e: import('./TitanAIConfig').TitanEvent, cue: string, distance: number) {
+    const vol = 1 / (1 + distance * 0.036)
+    if (e === 'ON_ATTACK_TELEGRAPH') {
+      this.sound(380, 0.34, vol * 0.39)
+      this.sound(210, 1.2, vol, true)
+    } else if (e === 'ON_ATTACK_START') {
+      if (cue === 'trail' || cue === 'rush' || cue === 'vortex') this.sound(970, 0.86, vol * 1.4, true)
+      else if (cue === 'roar' || cue === 'grind') {
+        this.sound(cue === 'roar' ? 116 : 83, 1.44, vol)
+        this.sound(318, 1.48, vol * 1.6, true)
+      }
+    } else if (e === 'ON_ATTACK_IMPACT' && cue !== 'collapse') {
+      this.sound(cue === 'fist' ? 92 : 63, 0.84, vol * 0.95)
+      if (['fracture', 'dust', 'fist'].includes(cue)) this.sound(480, 0.45, vol * 1.5, true)
+    } else if (e === 'ON_ENVIRONMENT_IMPACT') {
+      this.sound(58, 1.45, vol)
+      this.sound(571, 1.8, vol * 1.6, true)
+    } else if (e === 'ON_TITAN_RECOVERY') this.sound(362, 1.18, vol * 0.68, true)
+    else if (e === 'ON_TITAN_ALERT') this.event('ROAR')
   }
   event = (e: SurvivalEvent) => {
     switch (e) {

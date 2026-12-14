@@ -115,6 +115,7 @@ try {
       p = g.player
     p.reset()
     g.titan.reset()
+    g.ai.reset()
     g.view.reset(p)
     g.input.reset()
     const a = g.titan.anchors.find((a) => a.id === 'AR-94')
@@ -134,7 +135,7 @@ try {
   await page.evaluate(() => {
     game.advance(41 / 120)
     game.rope.update(0.016)
-    game.hud.update(game.player)
+    game.hud.update(game.player, game.ai)
     game.hookHUD.update(game.player, game.view)
     game.renderer.render(game.world.scene, game.view.camera)
   })
@@ -153,9 +154,143 @@ try {
     game.input.reset()
     game.player.reset()
     game.titan.reset()
+    game.ai.reset()
     game.view.reset(game.player)
     game.rope.update(0)
   })
+  const trials = await page.evaluate(() => {
+    const g = game,
+      p = g.player,
+      i = g.input,
+      t = g.titan,
+      ai = g.ai
+    const stats = []
+    for (const level of ['NOVICE', 'NORMAL', 'VETERAN', 'NIGHTMARE']) {
+      t.reset()
+      p.survival.difficulty = level
+      p.reset()
+      ai.reset()
+      i.reset()
+      g.view.reset(p)
+      i.y = 1
+      const seen = new Set()
+      for (let j = 0; j < 60 * 30; j++) {
+        if (!p.climb.active && p.climb.nearest(p.position)) i.grab = true
+        i.hold = !!(p.climb.active && t.wave.until < 0.14 && t.wave.until > -0.25)
+        g.advance(1 / 60)
+        if (ai.action?.active) seen.add(ai.action.a.id)
+        if (p.climb.current?.part.name === 'Head' && p.climb.current.rest) break
+      }
+      stats.push([level, p.climb.current?.part.name, p.height, p.health.value, Array.from(seen)])
+    }
+    p.survival.difficulty = 'NORMAL'
+    return stats
+  })
+  console.log('AI summit', trials)
+  assert.ok(trials.every(([, part, , hp, seen]) => part === 'Head' && hp > 0 && seen.length > 0))
+  const patterns = await page.evaluate(async () => {
+    const g = game,
+      p = g.player,
+      i = g.input,
+      t = g.titan,
+      ai = g.ai
+    const ids = [...new Set(ai.selector.library.map((a) => a.id))]
+    const outcomes = []
+    for (const id of ids) {
+      t.reset()
+      p.reset()
+      ai.reset()
+      i.reset()
+      g.view.reset(p)
+      g.world.reset()
+      if (id === 'WALL_CRUSH') p.position.set(9, 20, 1)
+      if (id === 'BACK_SLAM') p.position.set(2, 20, -4)
+      if (id === 'TITAN_FIST') p.position.set(6, 0.9, 9)
+      if (
+        id === 'SWEEPING_HAND' ||
+        id === 'HEAD_THRASH' ||
+        id === 'LEG_SHAKE' ||
+        id === 'BODY_SHAKE' ||
+        id === 'BACK_SLAM'
+      ) {
+        const a = t.anchors.find(
+          (a) =>
+            a.route === (id === 'BACK_SLAM' ? 'B' : 'A') &&
+            a.part.name === (id === 'HEAD_THRASH' ? 'Head' : id === 'LEG_SHAKE' ? 'R Calf' : 'Chest'),
+        )
+        p.climb.attach(a, p.position.copy(a.world).addScaledVector(a.normal, 0.53))
+      }
+      if (id === 'GRAPPLE_BREAKER') {
+        const a = t.anchors.find((a) => a.id === 'AR-88')
+        p.position.copy(a.world)
+        p.position.z += 9
+        p.hook.anchor = a
+        p.hook.rope.reset(9)
+      }
+      if (!ai.force(id)) throw Error('Could not start ' + id)
+      const x = ai.action
+      for (const dt of [x.warning * 0.55, x.warning * 0.45 + x.a.impact + 0.08, x.a.duration - x.a.impact]) {
+        g.advance(dt)
+        g.hud.update(p, ai)
+        g.hookHUD.update(p, g.view)
+        g.rope.update(dt)
+        g.renderer.render(g.world.scene, g.view.camera)
+        if (g.mode !== 'play') throw Error(id + ' unexpected death')
+      }
+      outcomes.push([id, x.started, x.struck, x.done, ai.state, p.health.value])
+    }
+    return outcomes
+  })
+  console.table(patterns)
+  assert.equal(patterns.length, 15)
+  assert.ok(
+    patterns.every(([, started, struck, done, state]) => started && struck && done && state === 'RECOVERY'),
+  )
+  const renderAttack = async (id, time) => {
+    await page.evaluate(
+      ([id, time]) => {
+        const g = game,
+          p = g.player,
+          i = g.input,
+          t = g.titan,
+          ai = g.ai
+        t.reset()
+        p.reset()
+        ai.reset()
+        i.reset()
+        g.view.reset(p)
+        g.world.reset()
+        if (id === 'LEG_SHAKE') {
+          const a = t.anchors.find((a) => a.part.name === 'R Calf')
+          p.climb.attach(a, p.position.copy(a.world).addScaledVector(a.normal, 0.53))
+        }
+        if (id === 'STONE_STOMP') p.position.z = 12
+        ai.force(id)
+        g.advance(time)
+        g.hud.update(p, ai)
+        g.hookHUD.update(p, g.view)
+        g.rope.update(0)
+        g.renderer.render(g.world.scene, g.view.camera)
+      },
+      [id, time],
+    )
+    await shot(id)
+  }
+  await renderAttack('RAMPAGE_CHARGE', 1.6)
+  await renderAttack('STONE_STOMP', 2.26)
+  await renderAttack('LEG_SHAKE', 0.77)
+  assert.ok(
+    await page.evaluate(() => {
+      const g = game,
+        x = g.ai.action,
+        v = x.elapsed
+      g.mode = 'pause'
+      g.advance(4)
+      g.mode = 'play'
+      return v === x.elapsed && g.ai.state === 'TELEGRAPH'
+    }),
+  )
+
   const ascent = await page.evaluate(() => {
     const g = game,
       p = g.player,
@@ -165,6 +300,7 @@ try {
     const reset = () => {
       p.reset()
       t.reset()
+      g.ai.reset()
       g.view.reset(p)
       i.reset()
       g.world.reset()
@@ -172,7 +308,7 @@ try {
     const render = () => {
       g.rope.update(0)
       g.hookHUD.update(p, g.view)
-      g.hud.update(p)
+      g.hud.update(p, g.ai)
       g.renderer.render(g.world.scene, g.view.camera)
     }
     const results = []
@@ -217,6 +353,7 @@ try {
     }
     p.reset()
     g.titan.reset()
+    g.ai.reset()
     i.jump = true
     advance(15)
     const jump = p.height
@@ -230,7 +367,7 @@ try {
     i.run = false
     let peak = 0,
       names = new Set()
-    for (let k = 0; k < 1000; k++) {
+    for (let k = 0; k < 1600; k++) {
       advance(1)
       peak = Math.max(peak, p.height)
       names.add(p.climb.current?.part.name)
@@ -238,7 +375,7 @@ try {
     }
     i.y = 0
     g.hookHUD.update(p, g.view)
-    g.hud.update(p)
+    g.hud.update(p, g.ai)
     g.renderer.render(g.world.scene, g.view.camera)
     return { jump, landed, z, peak, names: [...names], state: p.state }
   })
@@ -253,11 +390,13 @@ try {
     for (let k = 0; k < 12; k++) g.advance(0.1)
     g.player.grip.value = 0.01
     for (let k = 0; k < 400 && g.mode === 'play'; k++) g.advance(0.1)
+    if (g.ai.state !== 'DORMANT' || g.ai.action) throw Error('AI still active after death')
     const mode = g.mode,
       size = g.world.scene.children.length
     for (let i = 0; i < 10; i++) {
       g.player.reset()
       g.titan.reset()
+      g.ai.reset()
       g.world.reset()
       g.view.reset(g.player)
     }
@@ -277,6 +416,7 @@ try {
     const g = game
     return [30, 60, 144].map((fps) => {
       g.titan.reset()
+      g.ai.reset()
       g.player.reset()
       g.world.reset()
       g.view.reset(g.player)
@@ -305,6 +445,7 @@ try {
     const before = sample()
     for (let cycle = 0; cycle < 20; cycle++) {
       g.titan.reset()
+      g.ai.reset()
       g.player.reset()
       g.world.reset()
       g.view.reset(g.player)

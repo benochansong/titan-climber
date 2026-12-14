@@ -101,7 +101,7 @@ export class SurvivalSystem {
     const taken = this.health.hit(amount, cause, ongoing)
     if (taken) {
       this.score.damage += taken
-      this.stabilize(-taken * 0.65)
+      if (cause !== 'TITAN_ATTACK_DAMAGE' && cause !== 'CRUSH_DAMAGE') this.stabilize(-taken * 0.65)
       this.exert(2)
       this.bag.cancel()
       this.events.emit('HIT')
@@ -138,14 +138,23 @@ export class SurvivalSystem {
     const posture = c.resting ? 0.63 : c.limbs.count < 3 ? 1.16 : 1
     const defense = { PERFECT: 0.08, GOOD: 0.34, LATE: 0.69, FAILED: 1 }[result]
     this.shock =
-      this.wave.pattern.force * weight * posture * defense * this.rules.shock * (this.buff > 0 ? 0.5 : 1)
+      (this.wave.impulse?.force ?? this.wave.pattern.force * weight) *
+      posture *
+      defense *
+      this.rules.shock *
+      (this.buff > 0 ? 0.5 : 1)
     this.stabilize(-this.shock)
+    if (this.wave.impulse) {
+      this.wave.impulse.result = result
+      this.adjustGrip(-this.wave.impulse.grip * defense * posture * this.rules.shock)
+      if (this.shock > 33) c.limbs.contacts[3].planted = false
+    }
     if (result !== 'FAILED') {
       this.score.holds++
       if (result === 'PERFECT') this.score.perfect++
       this.events.emit('HOLD')
     }
-    if (this.shock > 50) this.damage((this.shock - 50) * 0.17, 'TITAN_SHAKE_DAMAGE')
+    if (!this.wave.combat && this.shock > 50) this.damage((this.shock - 50) * 0.17, 'TITAN_SHAKE_DAMAGE')
   }
   tick(dt: number, i: Controls, c: ClimbingSystem, air: boolean, height: number) {
     this.score.seconds += dt
@@ -157,7 +166,9 @@ export class SurvivalSystem {
     this.boosted = false
     this.grip.rate = 0
     const held = c.active && i.hold && !this.oneHand
-    const result = this.resistance.tick(dt, held, this.wave, () => this.events.emit('ROAR'))
+    const result = this.resistance.tick(dt, held, this.wave, () => {
+      if (!this.wave.combat) this.events.emit('ROAR')
+    })
     if (c.active && result) this.resolveHold(result, c)
     if (!c.active) this.resistance.display = 0
     if (!this.health.value) return

@@ -27,7 +27,13 @@ export class ResistanceSystem {
     if (this.last === wave.id || !wave.active || (!held && wave.until > -timing.late)) return
     this.last = wave.id
     this.display = 1.25
-    this.result = !held ? 'FAILED' : this.lead < 0 ? 'LATE' : this.lead <= timing.perfect ? 'PERFECT' : 'GOOD'
+    this.result = !held
+      ? 'FAILED'
+      : this.lead < 0
+        ? 'LATE'
+        : this.lead <= timing.perfect * wave.precision
+          ? 'PERFECT'
+          : 'GOOD'
     return this.result
   }
 }

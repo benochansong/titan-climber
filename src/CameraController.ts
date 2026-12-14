@@ -15,6 +15,7 @@ export class CameraController {
     this.pitch = Math.atan2(height - p.position.y - 1.5, Math.max(1, p.position.z - 3))
     this.update(1, p, new Controls())
   }
+  threat = 0
   shake = 0
   shakeScale = 1
   zoom = 1
@@ -113,7 +114,7 @@ export class CameraController {
     if (clear < eye.distanceTo(p.position)) eye.sub(p.position).setLength(clear).add(p.position)
     this.camera.lookAt(this.aim)
     this.camera.fov +=
-      ((input.aim ? 44 : 62) +
+      ((input.aim ? 44 : 62 + (this.reduced ? 0 : this.threat * this.dynamic)) +
         (this.reduced || input.aim
           ? 0
           : flight
