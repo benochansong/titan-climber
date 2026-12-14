@@ -1,47 +1,181 @@
 import { PlayerController } from './PlayerController'
 import { config } from './GameConfig'
-export const el=(id:string)=>document.getElementById(id)!
-export type Mode='title'|'play'|'pause'|'dead'
+import { survival } from './SurvivalConfig'
+export const el = (id: string) => document.getElementById(id)!
+export type Mode = 'title' | 'play' | 'pause' | 'dead'
+const directions = [
+  [0, 1, '↑'],
+  [0, -1, '↓'],
+  [-1, 0, '←'],
+  [1, 0, '→'],
+] as const
+const text = (id: string, value: string) => {
+  const node = el(id)
+  if (node.textContent !== value) node.textContent = value
+}
 export class HUDManager {
-  private bars=[['체력','#ed674f',config.health.max],['악력','#ffca66',config.grip.max],['에너지','#70dfed',config.player.energy]].map(([name,color,max])=>{
-    const row=document.createElement('div')
-    row.innerHTML=name+'<span></span><progress style="--color:'+color+'" max="'+max+'"></progress>'
+  private bars = [
+    ['✚　체력', '#ed674f', config.health.max],
+    ['◆　악력', '#ffca66', config.grip.max],
+    ['ϟ　에너지', '#70dfed', config.player.energy],
+    ['◎　안정도', '#9dd9b8', survival.balance],
+  ].map(([name, color, max]) => {
+    const row = document.createElement('div')
+    row.innerHTML =
+      name + '<span></span><progress style="--color:' + color + '" max="' + max + '"></progress>'
     el('stats').append(row)
-    return {bar:row.querySelector('progress')!,text:row.querySelector('span')!}
+    return { bar: row.querySelector('progress')!, text: row.querySelector('span')! }
   })
-  constructor(){
-    const dialog=document.querySelector('dialog')!
-    el('keys').innerHTML=[['W A S D','이동 · 등반'],['MOUSE','시점 회전'],['SHIFT','달리기 · 고속 등반'],['SPACE','점프 · 등반 중 이탈'],['E','거인 붙잡기'],['방향 + SPACE','도약 후 E로 붙잡기'],['ESC','일시 정지']].map(([k,v])=>'<div><kbd>'+k+'</kbd>'+v+'</div>').join('')
-    el('help').onclick=()=>dialog.showModal()
-    el('close').onclick=()=>dialog.close()
+  constructor() {
+    const dialog = document.querySelector('dialog')!
+    el('keys').innerHTML = [
+      ['W A S D', '이동 · 등반'],
+      ['MOUSE', '시점 회전'],
+      ['SHIFT', '달리기 · 고속 등반'],
+      ['SPACE', '점프 · 등반 중 이탈'],
+      ['E', '붙잡기 · 긴급 재부착'],
+      ['방향 + SPACE', '도약 후 E로 붙잡기'],
+      ['CTRL', '몸부림 직전 저항'],
+      ['1 – 4 / R', '아이템 선택 / 사용'],
+      ['ESC', '일시 정지 · 기록'],
+    ]
+      .map(([k, v]) => '<div><kbd>' + k + '</kbd>' + v + '</div>')
+      .join('')
+    el('help').onclick = () => dialog.showModal()
+    el('close').onclick = () => dialog.close()
   }
-  menu(mode:Mode){
-    document.body.className=mode==='play'?'play':mode==='title'?'':'stopped'
-    el('menu').hidden=mode==='play'
-    el('hud').hidden=mode!=='play'
-    el('again').hidden=mode!=='pause'
-    el('status').textContent=mode==='pause'?'일시 정지':mode==='dead'?'등반 실패':''
-    el('start').querySelector('span')!.textContent=mode==='pause'?'계속하기':mode==='dead'?'다시 시작':'게임 시작'
+  menu(mode: Mode, p: PlayerController) {
+    const dead = mode === 'dead',
+      paused = mode === 'pause'
+    document.body.className = mode === 'play' ? 'play' : mode === 'title' ? '' : 'stopped'
+    el('menu').hidden = mode === 'play'
+    el('hud').hidden = mode !== 'play'
+    el('again').hidden = !paused
+    el('home').hidden = el('record').hidden = !(dead || paused)
+    el('help').hidden = dead
+    el('difficulty').hidden = mode !== 'title'
+    text('status', paused ? '일시 정지' : dead ? 'GAME OVER' : '')
+    const cause = p.health.last
+    const reason =
+      cause === 'FALL_DAMAGE'
+        ? '추락'
+        : cause === 'IMPACT_DAMAGE'
+          ? '충돌'
+          : cause?.startsWith('TITAN')
+            ? '거인의 충격'
+            : '환경 피해'
+    text('record', (dead ? '사망 원인 · ' + reason + '\n' : '') + p.survival.score.summary())
+    el('start').querySelector('span')!.textContent = paused ? '계속하기' : dead ? '재도전' : '게임 시작'
   }
-  update(p:PlayerController){
-    const values=[p.health.value,p.grip.value,p.energy]
-    this.bars.forEach(({bar,text},i)=>{
-      bar.value=values[i]
-      text.textContent=String(Math.ceil(values[i]))
+  update(p: PlayerController) {
+    const s = p.survival,
+      w = s.wave,
+      c = p.climb,
+      a = c.current,
+      bag = s.bag
+    const values = [p.health.value, p.grip.value, p.energy, s.balance]
+    this.bars.forEach(({ bar, text }, i) => {
+      const v = Math.ceil(values[i])
+      if (bar.value !== v || !text.textContent) {
+        bar.value = v
+        text.textContent = String(v)
+      }
     })
-    document.body.classList.toggle('danger',p.grip.low)
-    document.body.classList.toggle('wind',p.velocity.y< -12)
-    el('height').textContent=p.height.toFixed(1)+' M'
-    el('state').textContent=p.state
-    const c=p.climb,a=c.current
-    const route=el('route')
-    const assist=(el('assist') as HTMLInputElement).checked
-    route.hidden=!a||!assist
-    if(a&&assist){
-      const dirs=[[0,1,'↑'],[0,-1,'↓'],[-1,0,'←'],[1,0,'→']] as const
-      const next=dirs.map(([x,y,s])=>c.choose(a,x,y)?s:c.choose(a,x,y,true)?s+' JUMP':'').join(' ')
-      route.textContent=a.route+' / '+a.part.name+' · '+a.surface.toUpperCase()+'\n'+(c.resting?'REST POINT':a.risk?'UNSTABLE SURFACE':a.kind==='JOINT'?'JOINT MOVING':'')+'\n'+next
+    const assist = (el('assist') as HTMLInputElement).checked
+    const reduced = (el('reduce') as HTMLInputElement).checked
+    document.body.classList.toggle('danger', p.grip.low || s.crisis || !!s.health.flash)
+    document.body.classList.toggle('wind', !reduced && (p.velocity.y < -12 || !!c.leap))
+    document.body.classList.toggle('reduce', reduced)
+    text('height', p.height.toFixed(1) + ' M')
+    text(
+      'best',
+      'MAX ' +
+        s.score.peak.toFixed(1) +
+        ' M   /   ' +
+        (a?.rest && a.part.name === 'Head' ? 100 : Math.min(100, Math.round((p.height / 28.35) * 100))) +
+        '%',
+    )
+    text('state', p.state.replaceAll('_', ' '))
+    text('fatigue', p.grip.label + '    ·    피로 ' + Math.floor(s.fatigue) + '%')
+    const route = el('route')
+    route.hidden = !a
+    if (a) {
+      const next = assist
+        ? directions
+            .map(([x, y, l]) => (c.choose(a, x, y) ? l : c.choose(a, x, y, true) ? l + ' JUMP' : ''))
+            .join(' ')
+        : ''
+      text(
+        'route',
+        a.route +
+          ' / ' +
+          a.part.name +
+          ' · ' +
+          a.surface.toUpperCase() +
+          '\n' +
+          (s.resting
+            ? 'REST POINT'
+            : a.risk
+              ? 'UNSTABLE SURFACE'
+              : a.kind === 'JOINT'
+                ? 'JOINT MOVING'
+                : '') +
+          '\n' +
+          next,
+      )
     }
-    el('hint').textContent=c.leap?'E　공중 붙잡기':a?.kind==='JUMP'&&assist?'W + SPACE　도약 후 E':!p.climb.active&&p.climb.nearest(p.position)?'E　붙잡기':''
+    const action = bag.remaining
+      ? '사용 중 ' + bag.remaining.toFixed(1) + 's'
+      : bag.cooldown[bag.selected]
+        ? bag.cooldown[bag.selected].toFixed(1) + 's'
+        : 'R 사용'
+    text(
+      'item',
+      bag.selected + 1 + '   ' + bag.item.name + '   × ' + bag.stock[bag.selected] + '　·　' + action,
+    )
+    const result = s.resistance.display ? s.resistance.result + ' HOLD' : ''
+    const warning = s.crisis
+      ? s.risk === 'ONE_HAND_HANG'
+        ? 'ONE HAND LEFT'
+        : s.risk.replaceAll('_', ' ')
+      : w.warning
+        ? 'HOLD ON   /   ' + w.pattern.name + '   ' + w.until.toFixed(1) + 's'
+        : result ||
+          (w.active
+            ? 'TITAN SHAKING'
+            : s.risk === 'RECOVERING'
+              ? 'RECOVERED'
+              : p.velocity.y < -10
+                ? 'FALLING'
+                : p.grip.low
+                  ? 'LOW GRIP'
+                  : s.balance < 36
+                    ? 'UNSTABLE POSITION'
+                    : s.fatigue > 80
+                      ? 'EXTREME FATIGUE'
+                      : '')
+    text('warning', warning)
+    text(
+      'hint',
+      s.crisis
+        ? s.canSave
+          ? 'E　긴급 재부착'
+          : bag.stock[1]
+            ? '2 + R　악력 회복제'
+            : ''
+        : c.leap
+          ? 'E　공중 붙잡기'
+          : w.warning && c.active
+            ? 'CTRL　버티기'
+            : a?.kind === 'JUMP' && assist
+              ? 'W + SPACE　도약 후 E'
+              : s.resting
+                ? 'REST POINT　악력 회복 중'
+                : !c.active && c.nearest(p.position)
+                  ? 'E　붙잡기'
+                  : assist && p.grip.level >= 2
+                    ? '민트색 발판에서 휴식'
+                    : '',
+    )
   }
 }

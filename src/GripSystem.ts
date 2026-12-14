@@ -1,11 +1,40 @@
 import { config } from './GameConfig'
-const g=config.grip
+const g = config.grip
+const limits = [0.75, 0.5, 0.25, 0.1, 0]
 export class GripSystem {
-  value:number=g.max
-  get low(){return this.value<=g.max*g.warning}
-  update(dt:number,moving:boolean,fast:boolean,rest=false,multiplier=1){
-    const drain=rest?-g.rest:(moving?(fast?g.rush:g.move):g.hang)*multiplier
-    this.value=Math.min(g.max,Math.max(0,this.value-dt*drain))
+  value: number = g.max
+  level = 0
+  rate = 0
+  multiplier = 1
+  get low() {
+    return this.level >= 3
   }
-  recover(dt:number){this.value=Math.min(g.max,this.value+dt*g.recover)}
+  get label() {
+    return ['STABLE', 'TIRED', 'STRAINED', 'DANGER', 'CRITICAL', 'GRIP FAILURE'][this.level]
+  }
+  change(amount: number) {
+    const old = this.value
+    this.value = Math.max(0, Math.min(g.max, this.value + amount))
+    const f = this.value / g.max
+    while (this.level < limits.length && f <= limits[this.level]) this.level++
+    while (this.level > 0 && f > limits[this.level - 1] + (this.level === 5 ? 0 : 0.018)) this.level--
+    return this.value - old
+  }
+  cost(moving: boolean, y: number, fast: boolean, one: boolean, overhang: boolean, hold: boolean) {
+    return one
+      ? g.hand
+      : hold
+        ? g.brace
+        : overhang
+          ? g.overhang
+          : !moving
+            ? g.hang
+            : fast
+              ? g.rush
+              : y < 0
+                ? g.down
+                : y > 0
+                  ? g.move
+                  : g.horizontal
+  }
 }

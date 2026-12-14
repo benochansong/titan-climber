@@ -8,18 +8,20 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
-    "test:browser": "node tests/browser.mjs"
+    "format": "prettier --write src tests vite.config.ts index.html",
+    "test:browser": "npm run build && node tests/browser.mjs"
   },
   "dependencies": {
-    "three": "^0.180.0",
     "@fontsource/anton": "^5.2.0",
-    "@fontsource/barlow-condensed": "^5.2.0"
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@types/three": "^0.180.0",
-    "typescript": "^5.9.2",
-    "vite": "^7.1.7",
+    "playwright-core": "^1.55.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.20.0",
-    "playwright-core": "^1.55.0"
+    "typescript": "^5.9.2",
+    "vite": "^7.1.7"
   }
 }
