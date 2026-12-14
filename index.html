@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TITAN CLIMBER · 거인의 정복자</title>
+    <link rel="icon" href="data:," />
+    <script type="module" crossorigin src="./assets/index-THspuCqz.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-core-BGqIgE-6.js">
+    <link rel="modulepreload" crossorigin href="./assets/three-renderer-Ovc0LmLa.js">
+    <link rel="modulepreload" crossorigin href="./assets/language-BAf_87Qg.js">
+    <link rel="modulepreload" crossorigin href="./assets/sound-1rMEqThL.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CIk41JAK.css">
+  </head>
+  <body data-cover>
+    <section
+      id="boot"
+      role="status"
+      style="
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        background: #08131c;
+        color: #f6d08a;
+        text-align: center;
+        padding: 32vh 8vw 0;
+        font: 600 18px/1.8 system-ui;
+      "
+    >
+      TITAN CLIMBER
+      <p id="bootText">전장 준비 중 · Loading WebGL 2</p>
+      <a style="color: #91e6de" href="">다시 시도 · Retry</a>
+      <noscript>JavaScript를 켜세요 · Enable JavaScript</noscript>
+    </section>
+    <script>
+      const boot = document.getElementById('boot')
+      function loadFailed() {
+        if (!boot.hidden)
+          document.getElementById('bootText').textContent =
+            '게임 파일을 불러올 수 없습니다. 연결을 확인하세요. · Unable to load game files. Check the connection.'
+      }
+      window.addEventListener(
+        'error',
+        (event) => {
+          if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement)
+            loadFailed()
+        },
+        true,
+      )
+      window.addEventListener('vite:preloadError', loadFailed)
+    </script>
+    <canvas id="world"></canvas>
+    <div id="shade"></div>
+    <main id="menu">
+      <section>
+        <div class="crest">
+          <i></i
+          ><svg viewBox="0 0 80 54">
+            <path
+              d="M3 43L22 16L28 24L40 4L52 24L58 16L77 43L58 25L60 36L40 13L20 36L22 25Z M24 41L40 21L56 41L40 32Z M34 41L40 37L46 41L40 51Z"
+            /></svg
+          ><i></i>
+        </div>
+        <h1>TITAN<br />CLIMBER</h1>
+        <div id="subtitle">거인의 정복자</div>
+        <h2 id="status"></h2>
+        <div id="record" hidden></div>
+        <div id="landing">
+          <p>CONQUER THE IMPOSSIBLE</p>
+          <button id="continue">이어하기</button><small id="nosave">저장된 사냥 기록 없음</small>
+          <button id="enter">게임 시작</button>
+        </div>
+        <button id="deploy">임무 시작　›</button>
+        <button id="hunt">보스 선택</button>
+        <button id="start">
+          <svg viewBox="0 0 24 24"><path d="M5 2L21 12L5 22Z" /></svg><span>자유 등반 · 훈련</span>
+        </button>
+        <button id="help">
+          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" fill="none">
+            <rect x="1" y="5" width="22" height="14" rx="2" />
+            <path d="M4 9h2m2 0h2m2 0h2m2 0h3M4 12h2m2 0h2m2 0h2m2 0h3M7 15h10" /></svg
+          >설정 및 조작
+        </button>
+        <button id="credits">제작진</button>
+        <button id="teach">TUTORIAL　/　01 — 09</button>
+        <select id="difficulty" aria-label="난이도">
+          <option value="NOVICE">초보자 · NOVICE</option>
+          <option selected value="NORMAL">일반 · NORMAL</option>
+          <option value="VETERAN">숙련자 · VETERAN</option>
+          <option value="NIGHTMARE">극한 · NIGHTMARE</option>
+        </select>
+        <select id="training" aria-label="게임 모드">
+          <option>자유 등반</option>
+          <option>훈련 01 · 기본 발사</option>
+          <option>훈련 02 · 로프 회수</option>
+          <option>훈련 03 · 공중 스윙</option>
+          <option>훈련 04 · 관성 도약</option>
+          <option>훈련 05 · 재부착</option>
+          <option>훈련 06 · 긴급 구조</option>
+          <option>훈련 07 · 연속 갈고리</option>
+          <option>훈련 08 · 복합 액션</option>
+          <optgroup label="전투 훈련">
+            <option>전투 01 · 기본 베기</option>
+            <option>전투 02 · 등반 공격</option>
+            <option>전투 03 · 정밀 사격</option>
+            <option>전투 04 · 해머 강타</option>
+            <option>전투 05 · 공중 공격</option>
+            <option>전투 06 · 스윙 공격</option>
+            <option>전투 07 · 관성 돌진</option>
+            <option>전투 08 · 반격</option>
+            <option>전투 09 · 코어 폭탄</option>
+            <option>전투 10 · 오버드라이브</option>
+          </optgroup>
+          <optgroup label="부위 파괴 훈련">
+            <option>파괴 01 · 균열 공격</option>
+            <option>파괴 02 · 장갑 파괴</option>
+            <option>파괴 03 · 무릎 무력화</option>
+            <option>파괴 04 · 약점 탐지</option>
+            <option>파괴 05 · 약점 노출</option>
+            <option>파괴 06 · 붕괴 탈출</option>
+            <option>파괴 07 · 긴급 갈고리 복귀</option>
+            <option>파괴 08 · 관성 부위 파괴</option>
+            <option>파괴 09 · 동력 핵 공격</option>
+            <option>파괴 10 · 연쇄 파괴 공략</option>
+          </optgroup>
+        </select>
+        <button id="home" hidden>메인 메뉴</button>
+        <button id="again" hidden>처음부터 다시 시작</button>
+      </section>
+      <footer><span>v1.0.0</span><b></b>TITAN CLIMBER</footer>
+      <aside>
+        <small>01 &nbsp; / &nbsp; TITAN</small><strong>STONE GUARDIAN</strong><em>암석의 수호자</em>
+      </aside>
+    </main>
+    <div id="basecamp"></div>
+    <div id="workshop" hidden></div>
+    <dialog>
+      <h3>조작 방법</h3>
+      <div id="keys"></div>
+      <label>추적 거리 <input id="zoom" type="range" min=".78" max="1.5" step=".05" value="1" /></label>
+      <label>화면 진동 <input id="shake" type="range" min="0" max="1" step=".1" value=".6" /></label>
+      <label>등반 보조 <input type="checkbox" id="assist" checked /></label
+      ><label>동작 효과 줄이기 <input type="checkbox" id="reduce" /></label>
+      <label>추락 슬로 모션<input id="slow" type="checkbox" checked /></label>
+      <label>동적 시야각<input id="dynamic" type="range" min="0" max="1" step=".1" value="1" /></label>
+      <label>공략 상세 안내<input type="checkbox" id="guide" checked /></label
+      ><label>음악 및 효과음 <input type="checkbox" id="audio" checked /></label>
+      <label
+        >그래픽 품질<select id="quality">
+          <option>LOW</option>
+          <option>MEDIUM</option>
+          <option selected>HIGH</option>
+          <option>ULTRA</option>
+        </select></label
+      >
+      <details id="graphics">
+        <summary>그래픽 세부 설정</summary>
+        <label>자동 품질 <input type="checkbox" id="autoquality" /></label>
+        <label>동적 그림자 <input type="checkbox" id="shadows" checked /></label>
+        <label>밝기 <input id="brightness" type="range" min=".5" max="1.6" step=".05" value="1" /></label>
+        <label>날씨 <input id="weather" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>파티클 <input id="motes" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>발광 <input id="emission" type="range" min="0" max="2" step=".1" value="1" /></label>
+        <label>화면 섬광 <input id="flash" type="range" min="0" max="1" step=".1" value=".6" /></label>
+        <label>기울기 <input id="tilt" type="range" min="0" max="1" step=".1" value="1" /></label>
+        <label>고속 블러 <input type="checkbox" id="blur" /></label>
+        <label>위험 표시 강조 <input type="checkbox" id="contrast" checked /></label>
+      </details>
+      <button id="close">돌아가기</button>
+    </dialog>
+    <div id="radio" role="status"></div>
+    <div id="tutorial" hidden></div>
+    <div id="hud" hidden>
+      <div id="level"></div>
+      <div id="module"></div>
+      <header>
+        <span id="bossName">STONE GUARDIAN</span> <small><span id="threat">암석의 수호자</span></small
+        ><progress id="boss" value="100" max="100"></progress>
+      </header>
+      <div id="integrity"></div>
+      <canvas id="scan"></canvas>
+      <div id="breakInfo"></div>
+      <div id="stats"><small id="fatigue"></small></div>
+      <div id="altitude">
+        <small>ALTITUDE</small><strong id="height"></strong><small id="best"></small><em id="state"></em>
+        <section id="route"></section>
+      </div>
+      <div id="reticle"></div>
+      <div id="lock" hidden></div>
+      <div id="grappler"></div>
+      <div id="air"></div>
+      <div id="lesson"></div>
+      <div id="hint"></div>
+      <div id="warning"></div>
+      <div id="attack" hidden>
+        <b id="attackTitle"></b><span id="response"></span><progress id="countdown" max="1"></progress>
+      </div>
+      <div id="item"></div>
+      <div id="gear">
+        <div id="equipment"></div>
+        <div id="loadout"></div>
+        <progress id="power" max="1" value="0"></progress>
+        <div id="powerText"></div>
+      </div>
+      <div id="impact"></div>
+      <div id="mastery"></div>
+      <div id="actionInfo"></div>
+      <section id="arsenal" hidden></section>
+      <div id="quick">
+        WASD 이동　 F 갈고리　 우클릭 조준　 휠 로프　 SPACE 도약　 SHIFT 가속　 E 붙잡기　 좌클릭 공격　 TAB
+        장비　 ESC 메뉴
+      </div>
+    </div>
+    <div id="phaseLine" hidden></div>
+    <div id="fieldHud" hidden></div>
+    <div id="objective" hidden></div>
+    <div id="cinema" hidden></div>
+    <div id="campaign" hidden></div>
+    <pre id="debug" hidden></pre>
+  </body>
+</html>
