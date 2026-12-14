@@ -1,6 +1,6 @@
 import { keyName, type Bindings } from './Bindings'
 import { Vector3 } from 'three'
-import { el } from './HUDManager'
+import { el, setCaption } from './HUDManager'
 import type { CombatSystem } from './CombatSystem'
 import type { CameraController } from './CameraController'
 import { gates } from './Structure'
@@ -50,6 +50,8 @@ export class IntegrityHUD {
   }
   private canvas = el('scan') as HTMLCanvasElement
   private ctx = this.canvas.getContext('2d')!
+  private drawn = ''
+  private overlayDirty = false
   private panel = el('integrity')
   private body = document.createElement('canvas')
   private info = document.createElement('div')
@@ -69,46 +71,64 @@ export class IntegrityHUD {
       d = c.damage,
       s = c.destruction,
       p = c.p,
-      shot = s.snapshot(),
+      shot = s.snapshot(false),
       scan = s.scanTime > 0
-    ;(el('boss') as HTMLProgressElement).value = 100 * shot.integrity
-    this.line.textContent =
+    const bar = el('boss') as HTMLProgressElement
+    if (bar.value !== 100 * shot.integrity) bar.value = 100 * shot.integrity
+    setCaption(
+      this.line,
       'TITAN ' +
-      percent(shot.integrity) +
-      '　 ARMOR ' +
-      percent(shot.armor) +
-      '　 WEAKPOINT ' +
-      percent(shot.progress)
+        percent(shot.integrity) +
+        '　 ARMOR ' +
+        percent(shot.armor) +
+        '　 WEAKPOINT ' +
+        percent(shot.progress),
+    )
     const beast = d.titan.creature
-    const g = this.body.getContext('2d')!
-    g.setTransform(2, 0, 0, 2, 0, 0)
-    g.clearRect(0, 0, 72, 124)
-    g.font = 'bold 11px sans-serif'
-    g.textAlign = 'center'
-    this.body.hidden = !!d.titan.creature
-    if (!d.titan.creature)
-      for (const [id, x, y, w, h] of segments) {
-        let z = d.get(id)
-        if (id === 'Chest')
-          for (const key of ['Chest Lower', 'Chest Upper', 'Chest L', 'Chest R'])
-            if (d.get(key).level > z.level) z = d.get(key)
-        const core = id === 'Head' ? 'Final' : id === 'Chest' ? 'Primary' : id === 'Spine' ? 'Secondary' : ''
-        const open = core && d.open(core) && !d.get(core).detached
-        g.fillStyle = open ? '#68ffe2' : colors[z.level]
-        g.fillRect(x, y, w, h)
-        g.fillStyle = z.detached ? 'white' : '#131f22'
-        g.fillText(open ? '◆' : glyph[z.level], x + w / 2, y + h / 2 + 4)
-      }
-    this.info.textContent =
+    if (this.body.hidden !== !!beast) this.body.hidden = !!beast
+    const signature = beast
+      ? ''
+      : d.boss.id +
+        ':' +
+        Array.from(d.zones.values(), (z) => z.level + (z.detached ? '!' : '')).join('') +
+        ':' +
+        shot.primary +
+        shot.final +
+        shot.secondary
+    if (signature !== this.drawn) {
+      this.drawn = signature
+      const g = this.body.getContext('2d')!
+      g.setTransform(2, 0, 0, 2, 0, 0)
+      g.clearRect(0, 0, 72, 124)
+      g.font = 'bold 11px sans-serif'
+      g.textAlign = 'center'
+      if (!beast)
+        for (const [id, x, y, w, h] of segments) {
+          let z = d.get(id)
+          if (id === 'Chest')
+            for (const key of ['Chest Lower', 'Chest Upper', 'Chest L', 'Chest R'])
+              if (d.get(key).level > z.level) z = d.get(key)
+          const core =
+            id === 'Head' ? 'Final' : id === 'Chest' ? 'Primary' : id === 'Spine' ? 'Secondary' : ''
+          const open = core && d.open(core) && !d.get(core).detached
+          g.fillStyle = open ? '#68ffe2' : colors[z.level]
+          g.fillRect(x, y, w, h)
+          g.fillStyle = z.detached ? 'white' : '#131f22'
+          g.fillText(open ? '◆' : glyph[z.level], x + w / 2, y + h / 2 + 4)
+        }
+    }
+    setCaption(
+      this.info,
       'T　' +
-      (scan ? 'SCAN  ' + s.scanTime.toFixed(1) : s.cooldown ? Math.ceil(s.cooldown) + ' s' : 'SCANNER') +
-      '\n' +
-      (shot.shield ? 'PRIMARY' : 'FINAL') +
-      '  ◆\n' +
-      (shot.shield ? shot.primary : shot.final) +
-      '\n' +
-      s.score +
-      ' PT'
+        (scan ? 'SCAN  ' + s.scanTime.toFixed(1) : s.cooldown ? Math.ceil(s.cooldown) + ' s' : 'SCANNER') +
+        '\n' +
+        (shot.shield ? 'PRIMARY' : 'FINAL') +
+        '  ◆\n' +
+        (shot.shield ? shot.primary : shot.final) +
+        '\n' +
+        s.score +
+        ' PT',
+    )
     const support = p.hook.anchor ?? p.climb.current ?? p.climb.target
     const id =
       c.last && c.hitTime > 0 ? c.last.partId : scan || p.hook.precision ? c.target || support?.owner : ''
@@ -150,19 +170,23 @@ export class IntegrityHUD {
         '\n' +
         (beast ? 'W / S 경로 · 금색 고리에서 공격' : (specific[z.type] ?? effects[z.type] ?? '구조 약화'))
     }
-    this.detail.textContent = detail
+    setCaption(this.detail, detail)
     const danger = [p.climb.current, p.climb.target, p.hook.anchor]
       .map((a) => a?.owner && d.zones.get(a.owner))
       .find((k) => k && !k.customHP && k.level >= 3)
-    el('breakInfo').textContent = danger
-      ? '⚠ ARMOR COLLAPSING　' + (danger.delay ? danger.delay.toFixed(1) + ' s  ·  이탈' : '균열 위험')
-      : s.ready
-        ? 'TITAN CONQUEROR　◆　공략 완료'
-        : s.noticeTime > 0
-          ? s.notice
-          : ''
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    if (!beast && !scan && c.ai.level !== 'NOVICE' && s.noticeTime <= 0) return
+    setCaption(
+      el('breakInfo'),
+      danger
+        ? '⚠ ARMOR COLLAPSING　' + (danger.delay ? danger.delay.toFixed(1) + ' s  ·  이탈' : '균열 위험')
+        : s.ready
+          ? 'TITAN CONQUEROR　◆　공략 완료'
+          : s.noticeTime > 0
+            ? s.notice
+            : '',
+    )
+    if (this.overlayDirty) ctx.clearRect(0, 0, canvas.width, canvas.height)
+    this.overlayDirty = !!beast || scan || c.ai.level === 'NOVICE' || s.noticeTime > 0
+    if (!this.overlayDirty) return
     if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
       canvas.width = innerWidth
       canvas.height = innerHeight

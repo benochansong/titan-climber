@@ -751,7 +751,7 @@ export class HuntUI {
           : id === 'Final' && !d.get('Primary').detached
             ? 'SHIELDED'
             : 'LOCKED'
-      phase.textContent =
+      const phaseText =
         'PHASE　' +
         pad(h.phase) +
         ' / ' +
@@ -760,13 +760,14 @@ export class HuntUI {
         h.config.name +
         '　 ·　 ' +
         clock(h.time)
+      if (phase.textContent !== phaseText) phase.textContent = phaseText
       const text =
         '<b>RAGE　' +
         rageNames[h.pressure.tier] +
         '　' +
         Math.round(h.pressure.rage) +
         '</b><progress value="' +
-        h.pressure.rage +
+        Math.round(h.pressure.rage) +
         '" max="100"></progress><p>PRIMARY　' +
         hp('Primary') +
         '<br>FINAL　' +

@@ -1,4 +1,4 @@
-import { el } from './HUDManager'
+import { el, setCaption } from './HUDManager'
 import { weapons, bomb } from './CombatConfig'
 import type { CombatSystem } from './CombatSystem'
 const icons = [
@@ -12,13 +12,7 @@ const icon = (j: number) =>
   '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="' +
   icons[j] +
   '"/></svg>'
-const put = (id: string, v: string) => {
-  const n = el(id)
-  if (n.dataset.raw !== v) {
-    n.dataset.raw = v
-    n.textContent = v
-  }
-}
+const put = (id: string, v: string) => setCaption(el(id), v)
 export class CombatHUD {
   private prev = -1
   constructor(
@@ -76,15 +70,24 @@ export class CombatHUD {
             : cd
               ? cd.toFixed(1) + 's'
               : c.ready || 'READY'
-    put('loadout', 'ATK ' + w.base + '　 G × ' + c.stock + '　 ' + status)
+    put(
+      'loadout',
+      'ATK ' +
+        Math.round(w.base * (1 + c.p.survival.stats.attack / 100)) +
+        '　 G × ' +
+        c.stock +
+        '　 ' +
+        status,
+    )
     const power = el('power') as HTMLProgressElement
-    power.value = c.install
+    const fill = c.install
       ? 1 - c.install / bomb.install
       : c.charging
         ? c.progress
         : c.drive
           ? c.drive / 8
           : c.gauge / 100
+    if (power.value !== fill) power.value = fill
     put(
       'powerText',
       c.install

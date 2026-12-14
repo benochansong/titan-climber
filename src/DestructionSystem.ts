@@ -207,7 +207,7 @@ export class DestructionSystem {
         [-1, 1].filter((s) => this.ai.body.allowed(a.id, s)).map((s) => (s === 1 ? 'R ' : 'L ') + a.id),
       )
   }
-  snapshot() {
+  snapshot(includeActions = true) {
     let hp = 0,
       max = 0,
       armor = 0,
@@ -225,7 +225,7 @@ export class DestructionSystem {
       }
       if (z.joint && !z.durability) joints.push(z.id)
     }
-    const available = this.available()
+    const available = includeActions ? this.available() : []
     const mandatory = this.d.boss.goals
     return {
       integrity: hp / max,

@@ -371,7 +371,8 @@ export class VisualDirector {
     }
     if (this.frames.length >= 180) this.frames.shift()
     this.frames.push(dt * 1000)
-    if (input('autoquality').checked) this.adaptive.sample(dt * 1000)
-    else this.adaptive.debt = 0
+    if (!input('autoquality').checked) {
+      if (this.adaptive.debt || this.adaptive.frames || this.adaptive.delay) this.adaptive = new Adaptive()
+    } else if (g.mode === 'play' && !g.combat.menu) this.adaptive.sample(dt * 1000)
   }
 }

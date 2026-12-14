@@ -9,8 +9,8 @@ const directions = [
   [-1, 0, '←'],
   [1, 0, '→'],
 ] as const
-const text = (id: string, value: string) => {
-  const node = el(id)
+const text = (id: string, value: string) => setCaption(el(id), value)
+export function setCaption(node: HTMLElement, value: string) {
   if (node.dataset.raw !== value) {
     node.dataset.raw = value
     node.textContent = value
@@ -120,7 +120,7 @@ export class HUDManager {
     text('state', p.state.replaceAll('_', ' '))
     text('fatigue', p.grip.label + '    ·    피로 ' + Math.floor(s.fatigue) + '%')
     const route = el('route')
-    route.hidden = !a
+    if (route.hidden === !!a) route.hidden = !a
     if (a) {
       const next = assist
         ? directions
@@ -196,7 +196,7 @@ export class HUDManager {
                 ? '위험 · 주의'
                 : '경계 중',
     )
-    el('attack').hidden = !show
+    if (el('attack').hidden === show) el('attack').hidden = !show
     if (show) {
       const side = x?.choice.joint.startsWith('L ')
         ? '◀ 좌측'
