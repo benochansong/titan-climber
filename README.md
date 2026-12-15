@@ -3,6 +3,11 @@
 **v1.0.0 · PC WebGL 2**
 CONQUER THE IMPOSSIBLE
 
+[![게임 바로 플레이](docs/play.svg)](https://benochansong.github.io/titan-climber/)
+[![itch.io 후원하기](docs/support.svg)](https://benochansong.itch.io/titan-climber/donate)
+
+PC 브라우저에서 설치 없이 무료로 플레이할 수 있습니다. 후원은 선택 사항입니다.
+
 [처음 플레이하는 분께](GAME_GUIDE.md) · [변경 이력](CHANGELOG.md) · [검증 결과](QA_REPORT.md) · [성능](PERFORMANCE_REPORT.md) · [남은 문제](KNOWN_ISSUES.md) · [배포 안내](RELEASE_NOTES.md) · [라이선스](ASSET_LICENSES.md)
 
 여덟 전장에서 움직이는 거인을 직접 오르며 악력과 체력을 관리하는 3D 액션 RPG입니다. 로프 스윙의 관성으로 장갑을 깨고 드러난 핵을 노리세요. 비행과 잠수, 중력 전환에 맞춰 장비를 제작하고 강화할 수 있습니다. 네 계열의 스킬과 전설·신화 장비, 보스별 음악과 최종 엔딩을 제공합니다. 제작 표기는 게임 크레딧의 TITAN CLIMBER PROJECT를 따릅니다.
@@ -11,9 +16,7 @@ CONQUER THE IMPOSSIBLE
 
 ## 실행
 
-[GitHub Pages에서 무료로 플레이](https://benochansong.github.io/titan-climber/) · [itch.io에서 후원하기](https://benochansong.itch.io/titan-climber/donate)
-
-GitHub Pages 빌드는 `.env.example`의 `VITE_ITCH_DONATE_URL` 값을 사용합니다. 같은 버튼을 표시하려면 빌드 전에 이 공개 URL을 환경 변수로 지정하거나 `.env.example`을 `.env.local`로 복사하세요. 값이 비어 있거나 itch.io의 HTTPS 후원 주소 형식과 다르면 버튼을 숨깁니다. 후원은 선택 사항이며 권장액은 itch.io에서 관리합니다.
+GitHub Pages 빌드는 `.env.example`의 `VITE_ITCH_DONATE_URL` 값을 사용합니다. 게임 메인 화면에 후원 버튼을 표시하려면 빌드 전에 이 공개 URL을 환경 변수로 지정하거나 `.env.example`을 `.env.local`로 복사하세요. 값이 비어 있거나 itch.io의 HTTPS 후원 주소 형식과 다르면 버튼을 숨깁니다. 권장 후원액은 itch.io에서 관리합니다.
 
 Node.js 22.12 이상과 WebGL 2를 지원하는 데스크톱 브라우저가 필요합니다. 프로젝트 루트에서 다음 명령을 실행하고 Vite가 출력한 주소를 엽니다.
 

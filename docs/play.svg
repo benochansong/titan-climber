@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="44" viewBox="0 0 184 44">
+  <title>게임 바로 플레이</title>
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#ffcc77"/>
+      <stop offset=".55" stop-color="#ffe5a8"/>
+      <stop offset="1" stop-color="#eeb967"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M10 0H184V34L174 44H0V10Z"/>
+  <g fill="#161c24">
+    <path d="M24 13L38 22L24 31Z"/>
+    <text x="106" y="28" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700">게임 바로 플레이</text>
+  </g>
+</svg>

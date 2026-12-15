@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="44" viewBox="0 0 184 44">
+  <title>itch.io 후원하기</title>
+  <g stroke="#ffcf81" stroke-width="2" stroke-linejoin="round">
+    <path fill="#151d26" d="M10 1H183V34L174 43H1V10Z"/>
+    <path fill="none" d="M30 31L21.5 22.5C16 16 24 9 30 16C36 9 44 16 38.5 22.5Z"/>
+  </g>
+  <text x="106" y="28" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#ffcf81">itch.io 후원하기</text>
+</svg>
